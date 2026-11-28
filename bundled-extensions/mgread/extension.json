@@ -1,0 +1,22 @@
+{
+  "id": "mgread",
+  "name": "mgread",
+  "version": "1.0.0",
+  "description": "",
+  "author": "",
+  "executable": "./mgread/mgread.exe",
+  "scriptPath": "./mgread/mgread.exe",
+  "platform": "windows",
+  "bundled": true,
+  "bundledAt": "2026-08-20T01:18:39.578Z",
+  "methods": [
+    "search",
+    "manga_info",
+    "extension_info",
+    "chapter",
+    "getChapterImages",
+    "getPopular",
+    "getLatest",
+    "getFiltered"
+  ]
+}

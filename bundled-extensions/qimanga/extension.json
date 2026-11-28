@@ -1,0 +1,23 @@
+{
+  "id": "qimanga",
+  "name": "qimanga",
+  "version": "1.0.0",
+  "description": "",
+  "author": "",
+  "executable": "./qimanga/qimanga.exe",
+  "scriptPath": "./qimanga/qimanga.exe",
+  "platform": "windows",
+  "bundled": true,
+  "bundledAt": "2026-11-28T12:16:50.472Z",
+  "methods": [
+    "search",
+    "manga_info",
+    "extension_info",
+    "chapter",
+    "getChapterImages",
+    "getPopular",
+    "getLatest",
+    "getFiltered"
+  ],
+  "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/qimanga/cover.png"
+}

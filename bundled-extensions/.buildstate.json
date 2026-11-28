@@ -1,0 +1,22 @@
+{
+  "qimanga": {
+    "sourceHash": "7ec532255fd7ec27d98ae3b5c2ba11c9b910a7f1078311437ebe49186908e2dd",
+    "exeHash": "a950f2de9b94be62baa93bde9050d49d92fa6bc6638754e9476e5d8ae2b71af5",
+    "builtAt": "2026-11-28T12:16:50.490Z"
+  },
+  "roliascan": {
+    "sourceHash": "07a54dc9e48bd0b4c1fb5f6d7160f4fbcc4c163ffcf0234a6455d88a62a3a3a6",
+    "exeHash": "b5aded306e14f80ba9a9629660b718f43a90e8322fc9a534000e3c33dd4c7a05",
+    "builtAt": "2026-11-28T12:16:50.518Z"
+  },
+  "thunderscans": {
+    "sourceHash": "3e7812e9e5c1e02234e2baf67230585e9ab0904cf1fd209ee6c0a85498c4e884",
+    "exeHash": "ce7b1c6854cfd97ad33229f49c785af4f08cdeae9ccc36a16d285b3883c0c330",
+    "builtAt": "2026-11-28T12:16:50.547Z"
+  },
+  "vortexscans": {
+    "sourceHash": "bb96cd529b9dd6ee901231271c7868366f16a61c84c00c6adb4f8ae2af39db6a",
+    "exeHash": "5fe997f323d6e9d6217ddec97c04cc5aec4e9aa1d47b890f2d35cd42118824ab",
+    "builtAt": "2026-11-28T12:16:50.573Z"
+  }
+}

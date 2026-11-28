@@ -1,0 +1,63 @@
+# Rust build artifacts
+/target/
+
+
+.env
+.env.*
+!.env.example
+!.env.template
+
+# Logs
+*.log
+logs/
+
+/target/
+
+# Ignore all Rust build output directories, including nested extensions
+target/
+**/target/
+
+# Ignore Rust build artifacts and compiled files
+*.rlib
+*.rmeta
+
+# IDEs and editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Rust Analyzer
+rust-project.json
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Coverage and profiling
+/coverage/
+*.profraw
+*.profdata
+
+# Compiled binaries
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Local databases (uncomment if not meant to be versioned)
+# *.db
+# *.sqlite
+# *.sqlite3
+
+# Node.js (if using Tauri or a frontend)
+node_modules/
+dist/

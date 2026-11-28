@@ -1,0 +1,14 @@
+{
+  "extensionsDir": "./extension",
+  "outputDir": "./bundled-extensions",
+  "targetDir": "./target",
+  "binariesDir": "./bin",
+  "scriptType": "rs",
+  "platform": "windows",
+  "concurrency": 8,
+  "buildTimeoutMs": 3600000,
+  "skipUnchanged": true,
+  "mode": "build",
+  "strictSecurity": true,
+  "githubRepo": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main"
+}

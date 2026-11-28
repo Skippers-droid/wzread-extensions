@@ -1,0 +1,48 @@
+{
+  "extensions": [
+    {
+      "id": "qimanga",
+      "name": "qimanga",
+      "version": "1.0.0",
+      "description": "",
+      "author": "",
+      "scriptPath": "./qimanga/qimanga.exe",
+      "executable": "./qimanga/qimanga.exe",
+      "platform": "windows",
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/qimanga/cover.png"
+    },
+    {
+      "id": "roliascan",
+      "name": "roliascan",
+      "version": "1.0.0",
+      "description": "",
+      "author": "",
+      "scriptPath": "./roliascan/roliascan.exe",
+      "executable": "./roliascan/roliascan.exe",
+      "platform": "windows",
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/roliascan/cover.png"
+    },
+    {
+      "id": "thunderscans",
+      "name": "thunderscans",
+      "version": "1.0.0",
+      "description": "",
+      "author": "",
+      "scriptPath": "./thunderscans/thunderscans.exe",
+      "executable": "./thunderscans/thunderscans.exe",
+      "platform": "windows",
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/thunderscans/cover.png"
+    },
+    {
+      "id": "vortexscans",
+      "name": "vortexscans",
+      "version": "1.0.0",
+      "description": "",
+      "author": "",
+      "scriptPath": "./vortexscans/vortexscans.exe",
+      "executable": "./vortexscans/vortexscans.exe",
+      "platform": "windows",
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/vortexscans/cover.png"
+    }
+  ]
+}

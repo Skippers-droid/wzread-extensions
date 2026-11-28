@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = [
+  "extension/qimanga",
+  "extension/roliascan",
+  "extension/thunderscans",
+  "extension/vortexscans",
+]
+# Future extensions are added here:
+#   "extension/<new-id>",
+
+# Shared release profile: compiled ONCE, reused by every extension crate.
+[profile.release]
+lto = "fat"
+codegen-units = 4
+strip = true
+opt-level = "z"
+
+
