@@ -48,7 +48,6 @@ temp/
 *.profdata
 
 # Compiled binaries
-*.exe
 *.dll
 *.so
 *.dylib
