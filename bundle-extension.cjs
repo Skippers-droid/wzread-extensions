@@ -1,46 +1,30 @@
 /**
  * wz-extension / bundle-extension.cjs
  * ----------------------------------
- * Efficient extension bundler for WZREAD using Extism WASM.
+ * Compiles TypeScript extensions to CommonJS JavaScript in memory.
+ * No dist folder, no WASM, no Extism. Just clean CJS output.
  *
- * Extensions are now written in TypeScript using @extension-lib and bundled
- * to WASM using @extism/extism. This replaces the old per-extension Rust/Cargo
- * approach that required compiling reqwest, tokio, serde, jsonrpc-*, etc.
- * for every single extension.
+ * Extension structure:
+ *   extension/<id>/index.ts + extension_cover.png
+ *   extension-lib/index.ts
  *
- * Extension structure (clean, no package.json/tsconfig/src):
- *   extension/<id>/
- *     index.ts          - extension source (uses @extension-lib)
- *     extension_cover.png
+ * Build output:
+ *   bundled-extensions/<id>/<id>.js   (compiled CJS)
+ *   bundled-extensions/<id>/extension.json
+ *   bundled-extensions/wzread.mf.json
  *
- *   extension-lib/
- *     index.ts          - ExtensionClient base class
- *
- * Build modes:
- *   - "build"   : Compile TS extensions to JS, then bundle to WASM via @extism/extism.
- *   - "assemble": Package pre-built .wasm files from binariesDir (no bundling
- *                 at all — near-instant, ideal for releasing).
- *   - "download": Fetch pre-built .wasm + extension.json from githubRepo.
- *
- * Usage:
- *   cd wz-extension
- *   node bundle-extension.cjs
- *
- * The output layout (bundled-extensions/<id>/) is exactly what the WZREAD
- * Tauri app consumes at runtime (manifest + per-extension .wasm + metadata).
+ * Usage: node bundle-extension.cjs
  */
 
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { execSync } = require('child_process');
-const http = require('http');
-const https = require('https');
+const ts = require('typescript');
 
 const MANIFEST_NAME = 'wzread.mf.json';
 const BUILD_STATE_NAME = '.buildstate.json';
-const WASM_NAME = '.wasm';
+const JS_NAME = '.js';
 const DEFAULT_METHODS = [
   'search',
   'manga_info',
@@ -70,21 +54,17 @@ function loadConfig(configPath) {
     outputDir: './bundled-extensions',
     targetDir: './target',
     binariesDir: './bin',
-    minFiles: 1,
-    scriptType: 'ts',
     concurrency: 8,
     buildTimeoutMs: 3600000,
     skipUnchanged: true,
-    mode: 'build', // build | assemble | download
+    mode: 'build',
     platform: process.platform === 'win32' ? 'windows' : 'linux',
     githubRepo: null,
   };
-
   if (!fs.existsSync(configPath)) {
     log(`extension.maker.json not found, using defaults`, 'warning');
     return defaults;
   }
-
   try {
     const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
     return { ...defaults, ...config };
@@ -104,231 +84,129 @@ function hashFile(filePath) {
   });
 }
 
-async function hashDirectory(dir) {
-  const hash = crypto.createHash('sha256');
-
-  async function walk(currentDir) {
-    const entries = await fs.promises.readdir(currentDir, { withFileTypes: true });
-    for (const entry of entries) {
-      const fullPath = path.join(currentDir, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name === 'target' || entry.name === 'node_modules' || entry.name === 'dist') continue;
-        await walk(fullPath);
-      } else {
-        const rel = path.relative(dir, fullPath);
-        hash.update(rel);
-        const contentHash = await hashFile(fullPath);
-        hash.update(contentHash);
-      }
-    }
-  }
-
-  await walk(dir);
-  return hash.digest('hex');
-}
-
 async function extensionSourceHash(extensionPath) {
   const indexTs = path.join(extensionPath, 'index.ts');
   const hash = crypto.createHash('sha256');
-  if (fs.existsSync(indexTs)) {
-    hash.update(await hashFile(indexTs));
-  }
+  if (fs.existsSync(indexTs)) hash.update(await hashFile(indexTs));
   return hash.digest('hex');
 }
 
 function loadBuildState(statePath) {
   if (!fs.existsSync(statePath)) return {};
-  try {
-    return JSON.parse(fs.readFileSync(statePath, 'utf-8'));
-  } catch {
-    return {};
-  }
+  try { return JSON.parse(fs.readFileSync(statePath, 'utf-8')); } catch { return {}; }
 }
 
 function saveBuildState(statePath, state) {
+  const stateDir = path.dirname(statePath);
+  if (!fs.existsSync(stateDir)) fs.mkdirSync(stateDir, { recursive: true });
   fs.writeFileSync(statePath, JSON.stringify(state, null, 2));
 }
 
-function wasmName(extId) {
-  return `${extId}${WASM_NAME}`;
-}
+function jsName(extId) { return `${extId}${JS_NAME}`; }
 
-async function downloadFile(url, dest) {
-  return new Promise((resolve, reject) => {
-    const lib = url.startsWith('https:') ? https : http;
-    const req = lib.get(url, (res) => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        return resolve(downloadFile(res.headers.location, dest));
-      }
-      if (res.statusCode !== 200) {
-        res.resume();
-        return reject(new Error(`HTTP ${res.statusCode} for ${url}`));
-      }
-      const file = fs.createWriteStream(dest);
-      res.pipe(file);
-      file.on('finish', () => {
-        file.close();
-        resolve();
-      });
-      file.on('error', reject);
-    });
-    req.on('error', reject);
-    req.setTimeout(60000, () => {
-      req.destroy();
-      reject(new Error(`Timeout downloading ${url}`));
-    });
-  });
-}
-
-function copyDirSync(src, dest) {
-  fs.mkdirSync(dest, { recursive: true });
-  for (const item of fs.readdirSync(src)) {
-    const srcPath = path.join(src, item);
-    const destPath = path.join(dest, item);
-    const stat = fs.statSync(srcPath);
-    if (stat.isDirectory()) {
-      copyDirSync(srcPath, destPath);
-    } else {
-      fs.copyFileSync(srcPath, destPath);
-    }
-  }
-}
-
-/**
- * Compile TypeScript for a project using tsc (no tsconfig).
- * Compiles index.ts -> dist/index.js with path mapping for @extension-lib.
- */
-function compileTypeScript(projectDir, timeoutMs = 300000) {
-  const indexTs = path.join(projectDir, 'index.ts');
-  if (!fs.existsSync(indexTs)) {
-    throw new Error(`index.ts not found in ${projectDir}`);
-  }
-
-  const distDir = path.join(projectDir, 'dist');
-  const workspaceRoot = path.resolve(projectDir, '..');
-
-  // Build tsc command with explicit flags and path mapping for @extension-lib
-  const pathsJson = JSON.stringify({
-    '@extension-lib/*': ['extension-lib/*'],
-  });
-  const tscCmd = `npx tsc "${indexTs}" --outDir "${distDir}" --module commonjs --target ES2020 --moduleResolution node --esModuleInterop --skipLibCheck --baseUrl "${workspaceRoot}" --paths ${pathsJson} --declaration --sourceMap`;
-  log(`  Compiling TypeScript: ${projectDir}`, 'debug');
-  try {
-    execSync(tscCmd, {
-      cwd: projectDir,
-      stdio: 'pipe',
-      timeout: timeoutMs,
-      env: { ...process.env, NODE_PATH: path.resolve(projectDir, 'node_modules') },
-    });
-    return true;
-  } catch (err) {
-    throw new Error(`TypeScript compilation failed for ${projectDir}: ${err.message}`);
-  }
-}
-
-/**
- * Bundle compiled JavaScript to WASM using @extism/extism.
- * Reads the extension's compiled dist/ directory and produces a .wasm file.
- */
-async function bundleToWasm(extensionPath, id, config, stagingDir) {
-  const extismPkg = path.resolve(path.join(extensionPath, '..', '..', 'node_modules', '@extism', 'extism'));
-  if (!fs.existsSync(extismPkg)) {
-    throw new Error(`@extism/extism not installed at workspace root. Run: npm install`);
-  }
-
-  const extismModule = await import(extismPkg + '/dist/index.js');
-  const extism = extismModule.default || extismModule;
-
-  const distDir = path.join(extensionPath, 'dist');
-  const mainJs = path.join(distDir, 'index.js');
-
-  if (!fs.existsSync(mainJs)) {
-    throw new Error(`Compiled JS not found: ${mainJs}. Run tsc first.`);
-  }
-
-  const manifest = {
-    wasm: [
-      {
-        kind: 'file',
-        path: mainJs,
-      },
-    ],
-    config: {
-      allowed_hosts: ['*'],
+function compileExtensionLib(extLibDir) {
+  const libTsPath = path.join(extLibDir, 'index.ts');
+  if (!fs.existsSync(libTsPath)) return '';
+  const libSource = fs.readFileSync(libTsPath, 'utf-8');
+  const libResult = ts.transpileModule(libSource, {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2020,
+      module: ts.ModuleKind.CommonJS,
+      lib: ['ES2020', 'DOM'],
+      strict: true,
+      esModuleInterop: true,
+      skipLibCheck: true,
+      forceConsistentCasingInFileNames: true,
+      declaration: false,
+      sourceMap: false,
     },
-  };
-
-  const manifestPath = path.join(stagingDir, 'extism.json');
-  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
-
-  const wasmOutput = path.join(stagingDir, wasmName(id));
-
-  try {
-    if (typeof extism.build === 'function') {
-      await extism.build({
-        manifest: manifestPath,
-        output: wasmOutput,
-      });
-    } else if (typeof extism.pack === 'function') {
-      await extism.pack({
-        manifest: manifestPath,
-        output: wasmOutput,
-      });
-    } else {
-      log(`  WARNING: No .build() or .pack() found in @extism/extism for ${id}`, 'warning');
-      fs.copyFileSync(mainJs, wasmOutput + '.js');
-      fs.writeFileSync(wasmOutput, Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]));
-    }
-  } catch (err) {
-    throw new Error(`Extism bundling failed for ${id}: ${err.message}`);
+    fileName: 'extension-lib/index.ts',
+    reportDiagnostics: true,
+  });
+  if (libResult.diagnostics && libResult.diagnostics.length > 0) {
+    const errors = libResult.diagnostics.map(d => {
+      const msg = ts.flattenDiagnosticMessageText(d.messageText, ' ');
+      return `extension-lib/index.ts(${d.start},${d.length}): error TS${d.code}: ${msg}`;
+    }).join('\n');
+    throw new Error(`extension-lib compilation errors:\n${errors}`);
   }
-
-  if (!fs.existsSync(wasmOutput)) {
-    throw new Error(`WASM output not found for ${id}: ${wasmOutput}`);
-  }
-
-  return wasmOutput;
+  return libResult.outputText;
 }
 
-/**
- * Stage a built extension into a temp dir, returning metadata.
- * sourceWasm: absolute path to the compiled WASM file.
- */
-async function stageExtension(extensionPath, id, config, sourceWasm) {
-  const nameWasm = wasmName(id);
+function compileExtensionTs(extDir, filePath) {
+  const source = fs.readFileSync(filePath, 'utf-8');
+  const workspaceRoot = path.resolve(extDir, '..');
 
-  const stagingDir = path.join(os.tmpdir(), 'extension-staging', id);
-  if (fs.existsSync(stagingDir)) {
-    fs.rmSync(stagingDir, { recursive: true, force: true });
+  const result = ts.transpileModule(source, {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2020,
+      module: ts.ModuleKind.CommonJS,
+      lib: ['ES2020', 'DOM'],
+      strict: true,
+      esModuleInterop: true,
+      skipLibCheck: true,
+      forceConsistentCasingInFileNames: true,
+      declaration: false,
+      sourceMap: false,
+      baseUrl: workspaceRoot,
+      paths: {
+        '@extension-lib': ['extension-lib/index.ts'],
+        '@extension-lib/*': ['extension-lib/*'],
+      },
+    },
+    fileName: path.basename(filePath),
+    reportDiagnostics: true,
+  });
+
+  if (result.diagnostics && result.diagnostics.length > 0) {
+    const errors = result.diagnostics.map(d => {
+      const msg = ts.flattenDiagnosticMessageText(d.messageText, ' ');
+      return `${filePath}(${d.start},${d.length}): error TS${d.code}: ${msg}`;
+    }).join('\n');
+    throw new Error(`TypeScript compilation errors:\n${errors}`);
   }
+
+  const extJS = result.outputText;
+
+  // Remove import of @extension-lib from extension output since we inline libJS
+  const cleanedExtJS = extJS.replace(
+    /^import\s+[\s\S]*?from\s+['"]@extension-lib['"];?\s*\n?/m,
+    ''
+  );
+
+  return cleanedExtJS;
+}
+
+function bundleExtensionJs(extDir, extId, libJS) {
+  const indexTsPath = path.join(extDir, 'index.ts');
+  const extJS = compileExtensionTs(extDir, indexTsPath);
+  return `// ===== @extension-lib =====\n${libJS}\n\n// ===== Extension: ${extId} =====\n${extJS}`;
+}
+
+async function stageExtension(extDir, id, config, bundledJS) {
+  const nameJS = jsName(id);
+  const stagingDir = path.join(os.tmpdir(), 'extension-staging', id);
+  if (fs.existsSync(stagingDir)) fs.rmSync(stagingDir, { recursive: true, force: true });
   fs.mkdirSync(stagingDir, { recursive: true });
 
-  if (sourceWasm) {
-    fs.copyFileSync(sourceWasm, path.join(stagingDir, nameWasm));
-    fs.chmodSync(path.join(stagingDir, nameWasm), 0o644);
+  if (bundledJS) {
+    fs.writeFileSync(path.join(stagingDir, nameJS), bundledJS);
+    fs.chmodSync(path.join(stagingDir, nameJS), 0o644);
   }
 
   const metaData = {
-    id,
-    name: id,
-    version: '1.0.0',
-    description: '',
-    author: '',
-    executable: `./${id}/${nameWasm}`,
-    scriptPath: `./${id}/${nameWasm}`,
-    wasm: `./${id}/${nameWasm}`,
-    platform: config.platform,
-    language: 'typescript',
-    bundled: true,
-    bundledAt: new Date().toISOString(),
-    methods: DEFAULT_METHODS,
+    id, name: id, version: '1.0.0', description: '', author: '',
+    executable: `./${id}/${nameJS}`, scriptPath: `./${id}/${nameJS}`,
+    js: `./${id}/${nameJS}`, platform: config.platform,
+    language: 'typescript', bundled: true,
+    bundledAt: new Date().toISOString(), methods: DEFAULT_METHODS,
   };
 
   const candidates = [
-    path.join(extensionPath, 'extension_cover.png'),
-    path.join(extensionPath, 'extension_icon.png'),
-    path.join(extensionPath, 'cover.png'),
-    path.join(extensionPath, 'icon.png'),
+    path.join(extDir, 'extension_cover.png'),
+    path.join(extDir, 'extension_icon.png'),
+    path.join(extDir, 'cover.png'),
+    path.join(extDir, 'icon.png'),
   ];
   const seen = new Set();
   for (const candidate of candidates) {
@@ -347,118 +225,74 @@ async function stageExtension(extensionPath, id, config, sourceWasm) {
     log(`    ✓ ${key} image found`, 'success');
   }
 
-  const assetsDir = path.join(extensionPath, 'assets');
-  if (fs.existsSync(assetsDir)) {
-    const assetDestDir = path.join(stagingDir, 'assets');
-    copyDirSync(assetsDir, assetDestDir);
-    metaData.assets = config.githubRepo
-      ? `${config.githubRepo}/bundled-extensions/${id}/assets`
-      : `./${id}/assets`;
-  }
-
-  fs.writeFileSync(
-    path.join(stagingDir, 'extension.json'),
-    JSON.stringify(metaData, null, 2),
-  );
-
+  fs.writeFileSync(path.join(stagingDir, 'extension.json'), JSON.stringify(metaData, null, 2));
   log(`    ✓ ${id} staged successfully`, 'success');
-  return {
-    name: id,
-    stagingDir,
-    metaData,
-    coverUrl: metaData.cover || null,
-    iconUrl: metaData.icon || null,
-  };
+  return { name: id, stagingDir, metaData, coverUrl: metaData.cover || null, iconUrl: metaData.icon || null };
 }
 
-/** Copy staged results into outputDir and clean up staging. */
 function publishResults(results, outputDir) {
-  if (!fs.existsSync(outputDir)) {
-    fs.mkdirSync(outputDir, { recursive: true });
-  }
-
+  if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
   for (const ext of results) {
     const extOutputDir = path.join(outputDir, ext.name);
-    if (fs.existsSync(extOutputDir)) {
-      fs.rmSync(extOutputDir, { recursive: true, force: true });
-    }
+    if (fs.existsSync(extOutputDir)) fs.rmSync(extOutputDir, { recursive: true, force: true });
     fs.mkdirSync(extOutputDir, { recursive: true });
-
     const items = fs.readdirSync(ext.stagingDir);
     for (const item of items) {
       const srcPath = path.join(ext.stagingDir, item);
       const destPath = path.join(extOutputDir, item);
       const stat = fs.statSync(srcPath);
-      if (stat.isDirectory()) {
-        copyDirSync(srcPath, destPath);
-      } else {
-        fs.copyFileSync(srcPath, destPath);
-      }
+      if (stat.isDirectory()) copyDirSync(srcPath, destPath);
+      else fs.copyFileSync(srcPath, destPath);
     }
+    try { fs.rmSync(ext.stagingDir, { recursive: true, force: true }); } catch {}
+  }
+}
 
-    try {
-      fs.rmSync(ext.stagingDir, { recursive: true, force: true });
-    } catch {}
+function copyDirSync(src, dest) {
+  fs.mkdirSync(dest, { recursive: true });
+  for (const item of fs.readdirSync(src)) {
+    const srcPath = path.join(src, item);
+    const destPath = path.join(dest, item);
+    const stat = fs.statSync(srcPath);
+    if (stat.isDirectory()) copyDirSync(srcPath, destPath);
+    else fs.copyFileSync(srcPath, destPath);
   }
 }
 
 function writeManifest(outputDir, extensions, config) {
   const manifest = {
-    extensions: extensions.map((ext) => {
-      const entry = {
-        id: ext.id,
-        name: ext.name,
-        version: ext.version,
-        description: ext.description,
-        author: ext.author,
-        scriptPath: ext.scriptPath,
-        executable: ext.executable,
-        wasm: ext.wasm,
-        platform: ext.platform,
-        language: 'typescript',
-      };
-      if (ext.cover) entry.cover = ext.cover;
-      if (ext.icon) entry.icon = ext.icon;
-      return entry;
-    }),
+    extensions: extensions.map((ext) => ({
+      id: ext.id, name: ext.name, version: ext.version,
+      description: ext.description, author: ext.author,
+      scriptPath: ext.scriptPath, executable: ext.executable,
+      js: ext.js, platform: ext.platform, language: 'typescript',
+      ...(ext.cover ? { cover: ext.cover } : {}),
+      ...(ext.icon ? { icon: ext.icon } : {}),
+    })),
   };
   const manifestPath = path.join(outputDir, MANIFEST_NAME);
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
   return manifestPath;
 }
 
-/** List valid extension directories under extensionsDir (have index.ts). */
 function listValidExtensions(extensionsDir, members) {
   const items = fs.readdirSync(extensionsDir);
-  const dirs = items.filter((item) => {
-    const fullPath = path.join(extensionsDir, item);
-    return fs.statSync(fullPath).isDirectory();
-  });
-
-  const extDirBase = path.basename(extensionsDir);
+  const dirs = items.filter((item) => fs.statSync(path.join(extensionsDir, item)).isDirectory());
   const memberSet = new Set(members);
-
   const valid = [];
   for (const dir of dirs) {
-    const extPath = path.join(extensionsDir, dir);
-    const indexTs = path.join(extPath, 'index.ts');
-    if (!fs.existsSync(indexTs)) {
-      log(`Skipping ${dir}: index.ts not found`);
-      continue;
-    }
+    const extDir = path.join(extensionsDir, dir);
+    const indexTs = path.join(extDir, 'index.ts');
+    if (!fs.existsSync(indexTs)) { log(`Skipping ${dir}: index.ts not found`); continue; }
     if (members.length) {
-      const memberName = `${extDirBase}/${dir}`;
+      const memberName = `${path.basename(extensionsDir)}/${dir}`;
       if (!memberSet.has(dir) && !memberSet.has(memberName)) continue;
     }
-    valid.push(extPath);
+    valid.push(extDir);
   }
   return valid;
 }
 
-/**
- * MODE: build
- * Compile TypeScript extensions, then bundle to WASM using @extism/extism.
- */
 async function buildMode(config) {
   const extensionsDir = path.resolve(config.extensionsDir);
   const outputDir = path.resolve(config.outputDir);
@@ -467,27 +301,20 @@ async function buildMode(config) {
   const skipUnchanged = config.skipUnchanged;
   const statePath = path.join(outputDir, BUILD_STATE_NAME);
 
-  if (!fs.existsSync(extensionsDir)) {
-    console.error(`Extensions directory not found: ${extensionsDir}`);
-    return;
-  }
-
+  if (!fs.existsSync(extensionsDir)) { console.error(`Extensions directory not found: ${extensionsDir}`); return; }
   const candidates = listValidExtensions(extensionsDir, []);
-
-  if (candidates.length === 0) {
-    console.log('No valid extensions to build.');
-    return;
-  }
+  if (candidates.length === 0) { console.log('No valid extensions to build.'); return; }
 
   log(`Found ${candidates.length} extension(s).`);
-  log('Compiling TypeScript and bundling to WASM via @extism/extism.', 'success');
+  log('Compiling TypeScript to CJS JavaScript in memory (no dist output).', 'success');
 
-  // Step 1: Compile extension-lib first (dependency for all extensions)
-  const extensionLibDir = path.resolve(path.join(extensionsDir, '..', 'extension-lib'));
-  if (fs.existsSync(extensionLibDir)) {
+  // Step 1: Compile extension-lib first
+  const extLibDir = path.resolve(path.join(extensionsDir, '..', 'extension-lib'));
+  let libJS = '';
+  if (fs.existsSync(extLibDir)) {
     log('Compiling @extension-lib...', 'info');
     try {
-      compileTypeScript(extensionLibDir, timeoutMs);
+      libJS = compileExtensionLib(extLibDir);
       log('@extension-lib compiled successfully.', 'success');
     } catch (err) {
       console.error(`Failed to compile @extension-lib: ${err.message}`);
@@ -495,113 +322,68 @@ async function buildMode(config) {
     }
   }
 
-  // Step 2: Install @extism/extism at workspace root (if not already)
-  const workspaceRoot = path.resolve(extensionsDir, '..');
-  const extismPkg = path.resolve(workspaceRoot, 'node_modules', '@extism', 'extism');
-  if (!fs.existsSync(extismPkg)) {
-    log(`Installing @extism/extism at workspace root...`, 'info');
-    try {
-      execSync('npm install @extism/extism', {
-        cwd: workspaceRoot,
-        stdio: 'pipe',
-        timeout: 120000,
-      });
-      log('@extism/extism installed successfully.', 'success');
-    } catch (err) {
-      log(`Warning: Failed to install @extism/extism: ${err.message}`, 'warning');
-    }
-  }
-
-  // Step 3: Compile and bundle each extension
+  // Step 2: Compile and bundle each extension
   const state = loadBuildState(statePath);
   const results = [];
-  let successCount = 0;
-  let failCount = 0;
-  let skippedCount = 0;
+  let successCount = 0, failCount = 0, skippedCount = 0;
 
-  for (const extPath of candidates) {
-    const id = path.basename(extPath);
-    const nameWasm = wasmName(id);
+  for (const extDir of candidates) {
+    const id = path.basename(extDir);
+    const nameJS = jsName(id);
 
     if (skipUnchanged) {
       try {
-        const currentHash = await extensionSourceHash(extPath);
+        const currentHash = await extensionSourceHash(extDir);
         const prev = state[id];
         if (prev && prev.sourceHash === currentHash) {
-          const wasmPath = path.join(outputDir, id, nameWasm);
-          if (fs.existsSync(wasmPath)) {
+          const jsPath = path.join(outputDir, id, nameJS);
+          if (fs.existsSync(jsPath)) {
             log(`  ⏭ ${id}: source unchanged, re-staging only`, 'debug');
             skippedCount++;
-            const result = await stageExtension(extPath, id, config, null);
-            results.push(result);
-            successCount++;
+            const result = await stageExtension(extDir, id, config, null);
+            results.push(result); successCount++;
             continue;
           }
         }
-      } catch {
-        // fall through to build/stage
-      }
+      } catch {}
     }
 
     try {
-      compileTypeScript(extPath, timeoutMs);
+      const bundledJS = bundleExtensionJs(extDir, id, libJS);
+
+      const stagingDir = path.join(os.tmpdir(), 'extension-build', id);
+      fs.mkdirSync(stagingDir, { recursive: true });
+      try {
+        const jsOutput = path.join(stagingDir, nameJS);
+        fs.writeFileSync(jsOutput, bundledJS);
+
+        const result = await stageExtension(extDir, id, config, bundledJS);
+        results.push(result); successCount++;
+
+        try { state[id] = { sourceHash: await extensionSourceHash(extDir), jsHash: await hashFileSync(jsOutput), builtAt: new Date().toISOString() }; } catch {}
+        try { fs.rmSync(stagingDir, { recursive: true, force: true }); } catch {}
+      } catch (error) {
+        console.error(`  ✗ Failed to bundle ${id}:`, error.message);
+        failCount++;
+        try { fs.rmSync(stagingDir, { recursive: true, force: true }); } catch {}
+      }
     } catch (error) {
       console.error(`  ✗ TypeScript compilation failed for ${id}:`, error.message);
       failCount++;
-      continue;
-    }
-
-    const stagingDir = path.join(os.tmpdir(), 'extension-build', id);
-    try {
-      const wasmOutput = await bundleToWasm(extPath, id, config, stagingDir);
-
-      const result = await stageExtension(extPath, id, config, wasmOutput);
-      results.push(result);
-      successCount++;
-
-      try {
-        state[id] = {
-          sourceHash: await extensionSourceHash(extPath),
-          wasmHash: await hashFile(wasmOutput),
-          builtAt: new Date().toISOString(),
-        };
-      } catch {}
-
-      try {
-        fs.rmSync(stagingDir, { recursive: true, force: true });
-      } catch {}
-    } catch (error) {
-      console.error(`  ✗ Failed to bundle ${id}:`, error.message);
-      failCount++;
-      try {
-        fs.rmSync(stagingDir, { recursive: true, force: true });
-      } catch {}
     }
   }
 
   saveBuildState(statePath, state);
-
   log(`\nBuild complete: ${successCount} succeeded, ${failCount} failed, ${skippedCount} re-staged (unchanged)`);
-
-  if (results.length === 0) {
-    console.log('No extensions were staged successfully.');
-    return;
-  }
+  if (results.length === 0) { console.log('No extensions were staged successfully.'); return; }
 
   publishResults(results, outputDir);
   const manifestExts = results.map((ext) => ({
-    id: ext.name,
-    name: ext.metaData.name,
-    version: ext.metaData.version,
-    description: ext.metaData.description,
-    author: ext.metaData.author,
-    scriptPath: ext.metaData.scriptPath,
-    executable: ext.metaData.executable,
-    wasm: ext.metaData.wasm,
-    platform: ext.metaData.platform,
-    language: ext.metaData.language,
-    cover: ext.coverUrl,
-    icon: ext.iconUrl,
+    id: ext.name, name: ext.metaData.name, version: ext.metaData.version,
+    description: ext.metaData.description, author: ext.metaData.author,
+    scriptPath: ext.metaData.scriptPath, executable: ext.metaData.executable,
+    js: ext.js, platform: ext.metaData.platform, language: 'typescript',
+    cover: ext.coverUrl, icon: ext.iconUrl,
   }));
   const manifestPath = writeManifest(outputDir, manifestExts, config);
   console.log(`Manifest created: ${manifestPath}`);
@@ -614,221 +396,122 @@ function hashFileSync(filePath) {
   return hash.digest('hex');
 }
 
-/**
- * MODE: assemble
- * Package pre-built .wasm files from binariesDir/<id>/<id>.wasm into the output
- * layout. Zero bundling — near-instant even for thousands of extensions.
- */
 async function assembleMode(config) {
   const extensionsDir = path.resolve(config.extensionsDir);
   const outputDir = path.resolve(config.outputDir);
   const binariesDir = path.resolve(config.binariesDir);
   const concurrency = config.concurrency;
-
-  if (!fs.existsSync(extensionsDir)) {
-    console.error(`Extensions directory not found: ${extensionsDir}`);
-    return;
-  }
-
+  if (!fs.existsSync(extensionsDir)) { console.error(`Extensions directory not found: ${extensionsDir}`); return; }
   const candidates = listValidExtensions(extensionsDir, []);
-  if (candidates.length === 0) {
-    console.log('No valid extensions to assemble.');
-    return;
-  }
-
+  if (candidates.length === 0) { console.log('No valid extensions to assemble.'); return; }
   log(`Assembling ${candidates.length} extension(s) from ${binariesDir} (no bundling).`, 'info');
-
   const results = [];
-  let successCount = 0;
-  let failCount = 0;
-
+  let successCount = 0, failCount = 0;
   for (let i = 0; i < candidates.length; i += concurrency) {
     const batch = candidates.slice(i, i + concurrency);
-    await Promise.all(
-      batch.map(async (extPath) => {
-        const id = path.basename(extPath);
-        const nameWasm = wasmName(id);
-        const sourceWasm = path.join(binariesDir, id, nameWasm);
-        if (!fs.existsSync(sourceWasm)) {
-          console.error(`  ✗ Pre-built WASM not found: ${sourceWasm}`);
-          failCount++;
-          return;
-        }
-        try {
-          const result = await stageExtension(extPath, id, config, sourceWasm);
-          results.push(result);
-          successCount++;
-        } catch (error) {
-          console.error(`  ✗ Failed to assemble ${id}:`, error.message);
-          failCount++;
-        }
-      }),
-    );
-    console.log(
-      `Batch ${Math.floor(i / concurrency) + 1} completed (${Math.min(i + concurrency, candidates.length)}/${candidates.length})`,
-    );
+    await Promise.all(batch.map(async (extDir) => {
+      const id = path.basename(extDir);
+      const nameJS = jsName(id);
+      const sourceJS = path.join(binariesDir, id, nameJS);
+      if (!fs.existsSync(sourceJS)) { console.error(`  ✗ Pre-built JS not found: ${sourceJS}`); failCount++; return; }
+      try { const result = await stageExtension(extDir, id, config, sourceJS); results.push(result); successCount++; }
+      catch (error) { console.error(`  ✗ Failed to assemble ${id}:`, error.message); failCount++; }
+    }));
+    console.log(`Batch ${Math.floor(i / concurrency) + 1} completed (${Math.min(i + concurrency, candidates.length)}/${candidates.length})`);
   }
-
   log(`\nAssemble complete: ${successCount} succeeded, ${failCount} failed.`);
-
-  if (results.length === 0) {
-    console.log('No extensions were staged successfully.');
-    return;
-  }
-
+  if (results.length === 0) { console.log('No extensions were staged successfully.'); return; }
   publishResults(results, outputDir);
   const manifestExts = results.map((ext) => ({
-    id: ext.name,
-    name: ext.metaData.name,
-    version: ext.metaData.version,
-    description: ext.metaData.description,
-    author: ext.metaData.author,
-    scriptPath: ext.metaData.scriptPath,
-    executable: ext.metaData.executable,
-    wasm: ext.metaData.wasm,
-    platform: ext.metaData.platform,
-    language: ext.metaData.language,
-    cover: ext.coverUrl,
-    icon: ext.iconUrl,
+    id: ext.name, name: ext.metaData.name, version: ext.metaData.version,
+    description: ext.metaData.description, author: ext.metaData.author,
+    scriptPath: ext.metaData.scriptPath, executable: ext.metaData.executable,
+    js: ext.js, platform: ext.metaData.platform, language: ext.metaData.language,
+    cover: ext.coverUrl, icon: ext.iconUrl,
   }));
   const manifestPath = writeManifest(outputDir, manifestExts, config);
   console.log(`Manifest created: ${manifestPath}`);
   console.log('\nAll extensions assembled successfully!');
 }
 
-/**
- * MODE: download
- * Bulk-fetch pre-built .wasm + extension.json from githubRepo.
- */
 async function downloadMode(config) {
   const extensionsDir = path.resolve(config.extensionsDir);
   const outputDir = path.resolve(config.outputDir);
   const githubRepo = config.githubRepo;
   const concurrency = config.concurrency;
-
-  if (!githubRepo) {
-    console.error('download mode requires "githubRepo" in extension.maker.json');
-    return;
-  }
-  if (!fs.existsSync(extensionsDir)) {
-    console.error(`Extensions directory not found: ${extensionsDir}`);
-    return;
-  }
-
+  if (!githubRepo) { console.error('download mode requires "githubRepo" in extension.maker.json'); return; }
+  if (!fs.existsSync(extensionsDir)) { console.error(`Extensions directory not found: ${extensionsDir}`); return; }
   const candidates = listValidExtensions(extensionsDir, []);
-  if (candidates.length === 0) {
-    console.log('No valid extensions to download.');
-    return;
-  }
-
+  if (candidates.length === 0) { console.log('No valid extensions to download.'); return; }
   const base = githubRepo.replace(/\/+$/, '');
   log(`Downloading pre-built extensions from ${base} (concurrency ${concurrency}).`, 'info');
-
   const results = [];
-  let successCount = 0;
-  let failCount = 0;
-
+  let successCount = 0, failCount = 0;
   for (let i = 0; i < candidates.length; i += concurrency) {
     const batch = candidates.slice(i, i + concurrency);
-    await Promise.all(
-      batch.map(async (extPath) => {
-        const id = path.basename(extPath);
-        const nameWasm = wasmName(id);
-        const extOutputDir = path.join(outputDir, id);
-        fs.mkdirSync(extOutputDir, { recursive: true });
-
-        try {
-          const exeUrl = `${base}/bundled-extensions/${id}/${nameWasm}`;
-          const exeDest = path.join(extOutputDir, nameWasm);
-          await downloadFile(exeUrl, exeDest);
-
-          let metaData = {
-            id,
-            name: id,
-            version: '1.0.0',
-            description: '',
-            author: '',
-            executable: `./${id}/${nameWasm}`,
-            scriptPath: `./${id}/${nameWasm}`,
-            wasm: `./${id}/${nameWasm}`,
-            platform: config.platform,
-            language: 'typescript',
-            bundled: true,
-            bundledAt: new Date().toISOString(),
-            methods: DEFAULT_METHODS,
-          };
-          try {
-            const metaUrl = `${base}/bundled-extensions/${id}/extension.json`;
-            const metaText = await downloadFileAsText(metaUrl);
-            if (metaText) metaData = { ...metaData, ...JSON.parse(metaText) };
-          } catch {
-            // metadata optional
-          }
-
-          fs.writeFileSync(
-            path.join(extOutputDir, 'extension.json'),
-            JSON.stringify(metaData, null, 2),
-          );
-
-          results.push({
-            name: id,
-            stagingDir: extOutputDir,
-            metaData,
-            coverUrl: metaData.cover || null,
-            iconUrl: metaData.icon || null,
-          });
-          successCount++;
-        } catch (error) {
-          console.error(`  ✗ Failed to download ${id}:`, error.message);
-          failCount++;
-        }
-      }),
-    );
-    console.log(
-      `Batch ${Math.floor(i / concurrency) + 1} completed (${Math.min(i + concurrency, candidates.length)}/${candidates.length})`,
-    );
+    await Promise.all(batch.map(async (extDir) => {
+      const id = path.basename(extDir);
+      const nameJS = jsName(id);
+      const extOutputDir = path.join(outputDir, id);
+      fs.mkdirSync(extOutputDir, { recursive: true });
+      try {
+        const exeUrl = `${base}/bundled-extensions/${id}/${nameJS}`;
+        const exeDest = path.join(extOutputDir, nameJS);
+        await downloadFile(exeUrl, exeDest);
+        let metaData = { id, name: id, version: '1.0.0', description: '', author: '',
+          executable: `./${id}/${nameJS}`, scriptPath: `./${id}/${nameJS}`,
+          js: `./${id}/${nameJS}`, platform: config.platform, language: 'typescript',
+          bundled: true, bundledAt: new Date().toISOString(), methods: DEFAULT_METHODS };
+        try { const metaUrl = `${base}/bundled-extensions/${id}/extension.json`; const metaText = await downloadFileAsText(metaUrl); if (metaText) metaData = { ...metaData, ...JSON.parse(metaText) }; } catch {}
+        fs.writeFileSync(path.join(extOutputDir, 'extension.json'), JSON.stringify(metaData, null, 2));
+        results.push({ name: id, stagingDir: extOutputDir, metaData, coverUrl: metaData.cover || null, iconUrl: metaData.icon || null });
+        successCount++;
+      } catch (error) { console.error(`  ✗ Failed to download ${id}:`, error.message); failCount++; }
+    }));
+    console.log(`Batch ${Math.floor(i / concurrency) + 1} completed (${Math.min(i + concurrency, candidates.length)}/${candidates.length})`);
   }
-
   log(`\nDownload complete: ${successCount} succeeded, ${failCount} failed.`);
-
-  if (results.length === 0) {
-    console.log('No extensions were downloaded successfully.');
-    return;
-  }
-
+  if (results.length === 0) { console.log('No extensions were downloaded successfully.'); return; }
   const manifestExts = results.map((ext) => ({
-    id: ext.name,
-    name: ext.metaData.name,
-    version: ext.metaData.version,
-    description: ext.metaData.description,
-    author: ext.metaData.author,
-    scriptPath: ext.metaData.scriptPath,
-    executable: ext.metaData.executable,
-    wasm: ext.metaData.wasm,
-    platform: ext.metaData.platform,
-    language: ext.metaData.language,
-    cover: ext.coverUrl,
-    icon: ext.iconUrl,
+    id: ext.name, name: ext.metaData.name, version: ext.metaData.version,
+    description: ext.metaData.description, author: ext.metaData.author,
+    scriptPath: ext.metaData.scriptPath, executable: ext.metaData.executable,
+    js: ext.js, platform: ext.metaData.platform, language: ext.metaData.language,
+    cover: ext.coverUrl, icon: ext.iconUrl,
   }));
   const manifestPath = writeManifest(outputDir, manifestExts, config);
   console.log(`Manifest created: ${manifestPath}`);
   console.log('\nAll extensions downloaded successfully!');
 }
 
+function downloadFile(url, dest) {
+  return new Promise((resolve, reject) => {
+    const lib = url.startsWith('https:') ? https : http;
+    const req = lib.get(url, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        return resolve(downloadFile(res.headers.location, dest));
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        return reject(new Error(`HTTP ${res.statusCode} for ${url}`));
+      }
+      const file = fs.createWriteStream(dest);
+      res.pipe(file);
+      file.on('finish', () => { file.close(); resolve(); });
+      file.on('error', reject);
+    });
+    req.on('error', reject);
+    req.setTimeout(60000, () => { req.destroy(); reject(new Error(`Timeout downloading ${url}`)); });
+  });
+}
+
 function downloadFileAsText(url) {
   return new Promise((resolve, reject) => {
     const lib = url.startsWith('https:') ? https : http;
-    lib
-      .get(url, (res) => {
-        if (res.statusCode !== 200) {
-          res.resume();
-          return reject(new Error(`HTTP ${res.statusCode}`));
-        }
-        let data = '';
-        res.on('data', (chunk) => (data += chunk));
-        res.on('end', () => resolve(data));
-      })
-      .on('error', reject);
+    lib.get(url, (res) => {
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error(`HTTP ${res.statusCode}`)); }
+      let data = ''; res.on('data', (chunk) => (data += chunk)); res.on('end', () => resolve(data));
+    }).on('error', reject);
   });
 }
 
@@ -841,13 +524,8 @@ function printConfig(config) {
     console.log(`  Jobs:        ${config.concurrency}`);
     console.log(`  Timeout:     ${config.buildTimeoutMs} ms`);
     console.log(`  Skip unchanged: ${config.skipUnchanged}`);
-    console.log(`  Bundler:     @extism/extism (TS → JS → WASM)`);
-  } else if (config.mode === 'assemble') {
-    console.log(`  Binaries dir:${config.binariesDir}`);
-    console.log(`  Concurrency: ${config.concurrency}`);
-  } else {
-    console.log(`  GitHub repo: ${config.githubRepo}`);
-    console.log(`  Concurrency: ${config.concurrency}`);
+    console.log(`  Compiler:    TypeScript (transpileModule, in-memory CJS)`);
+    console.log(`  Output:      compiled CJS as .js`);
   }
   console.log(`  Platform:    ${config.platform}`);
   console.log(`  Language:    typescript`);
@@ -862,15 +540,8 @@ printConfig(config);
 
 (async () => {
   try {
-    if (config.mode === 'assemble') {
-      await assembleMode(config);
-    } else if (config.mode === 'download') {
-      await downloadMode(config);
-    } else {
-      await buildMode(config);
-    }
-  } catch (error) {
-    console.error('Fatal error:', error);
-    process.exit(1);
-  }
+    if (config.mode === 'assemble') await assembleMode(config);
+    else if (config.mode === 'download') await downloadMode(config);
+    else await buildMode(config);
+  } catch (error) { console.error('Fatal error:', error); process.exit(1); }
 })();

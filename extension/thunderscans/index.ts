@@ -16,7 +16,7 @@ import {
   MangaInfo,
   ChapterImages,
   ChapterInfo,
-} from '@extension-lib';
+} from '../../extension-lib/index';
 
 const BASE_URL = 'https://en-thunderscans.com';
 const AJAX_URL = `${BASE_URL}/wp-admin/admin-ajax.php`;

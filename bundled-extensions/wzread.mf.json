@@ -6,12 +6,11 @@
       "version": "1.0.0",
       "description": "",
       "author": "",
-      "scriptPath": "./qimanga/qimanga.wasm",
-      "executable": "./qimanga/qimanga.wasm",
-      "wasm": "./qimanga/qimanga.wasm",
+      "scriptPath": "./qimanga/qimanga.js",
+      "executable": "./qimanga/qimanga.js",
       "platform": "windows",
-      "language": "javascript",
-      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/qimanga/cover.png"
+      "language": "typescript",
+      "cover": "https://github.com/Skippers-droid/wzread-extensions/blob/main/bundled-extensions/bundled-extensions/qimanga/cover.png"
     },
     {
       "id": "roliascan",
@@ -19,12 +18,11 @@
       "version": "1.0.0",
       "description": "",
       "author": "",
-      "scriptPath": "./roliascan/roliascan.wasm",
-      "executable": "./roliascan/roliascan.wasm",
-      "wasm": "./roliascan/roliascan.wasm",
+      "scriptPath": "./roliascan/roliascan.js",
+      "executable": "./roliascan/roliascan.js",
       "platform": "windows",
-      "language": "javascript",
-      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/roliascan/cover.png"
+      "language": "typescript",
+      "cover": "https://github.com/Skippers-droid/wzread-extensions/blob/main/bundled-extensions/bundled-extensions/roliascan/cover.png"
     },
     {
       "id": "thunderscans",
@@ -32,12 +30,11 @@
       "version": "1.0.0",
       "description": "",
       "author": "",
-      "scriptPath": "./thunderscans/thunderscans.wasm",
-      "executable": "./thunderscans/thunderscans.wasm",
-      "wasm": "./thunderscans/thunderscans.wasm",
+      "scriptPath": "./thunderscans/thunderscans.js",
+      "executable": "./thunderscans/thunderscans.js",
       "platform": "windows",
-      "language": "javascript",
-      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/thunderscans/cover.png"
+      "language": "typescript",
+      "cover": "https://github.com/Skippers-droid/wzread-extensions/blob/main/bundled-extensions/bundled-extensions/thunderscans/cover.png"
     },
     {
       "id": "vortexscans",
@@ -45,12 +42,11 @@
       "version": "1.0.0",
       "description": "",
       "author": "",
-      "scriptPath": "./vortexscans/vortexscans.wasm",
-      "executable": "./vortexscans/vortexscans.wasm",
-      "wasm": "./vortexscans/vortexscans.wasm",
+      "scriptPath": "./vortexscans/vortexscans.js",
+      "executable": "./vortexscans/vortexscans.js",
       "platform": "windows",
-      "language": "javascript",
-      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/vortexscans/cover.png"
+      "language": "typescript",
+      "cover": "https://github.com/Skippers-droid/wzread-extensions/blob/main/bundled-extensions/bundled-extensions/vortexscans/cover.png"
     }
   ]
 }

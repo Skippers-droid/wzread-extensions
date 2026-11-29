@@ -1,1 +1,22 @@
-{}
+{
+  "qimanga": {
+    "sourceHash": "ef1d483ed412f7a8c9f0a0c82b6015e6ffeb4e7bdacfec95271593e4420a7188",
+    "jsHash": "f0a45e06c68c8ea4c5866cac534fcaa955fb87a9dbdfe4594ef9acd789bdc720",
+    "builtAt": "2026-11-29T09:43:23.878Z"
+  },
+  "roliascan": {
+    "sourceHash": "1376192988dee943fad46fffd3634d3306e5c4c223f473fb30819e60ff8eaf14",
+    "jsHash": "024cf0656d2512cacdeb0f0df3d4b1361dcd28bfb1efdf0213d5e205ea04151e",
+    "builtAt": "2026-11-29T09:43:23.987Z"
+  },
+  "thunderscans": {
+    "sourceHash": "5f9e2b25da67002c8903ed555de05ed2da5039041ec685c121a289029762aa29",
+    "jsHash": "06f934fca2f663dba82d978c59230cf0302ff1a0dde428bfd9c8ed139648ed0e",
+    "builtAt": "2026-11-29T09:43:24.077Z"
+  },
+  "vortexscans": {
+    "sourceHash": "18e9db87913f028352f77a10b33139f57a79b0face376b772b681fe9d147e040",
+    "jsHash": "0ee337f870a4156401c9fc98a18bef013e39f277e7c39c99a436c83f7b1b5c7f",
+    "builtAt": "2026-11-29T09:43:24.138Z"
+  }
+}

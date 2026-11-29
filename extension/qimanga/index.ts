@@ -8,7 +8,7 @@ import {
   MangaInfo,
   ChapterImages,
   ChapterInfo,
-} from '@extension-lib';
+} from '../../extension-lib/index';
 import fetch from 'node-fetch';
 
 const BASE_URL = 'https://qimanga.com';
