@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "commonjs",
+    "lib": ["ES2020"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "types": ["mocha", "chai", "node"],
+    "paths": {
+      "@extension-lib": ["./extension-lib/index.ts"]
+    }
+  },
+  "include": [
+    "extension-lib/index.ts",
+    "extension/*/index.ts",
+    "test/**/*.test.ts"
+  ],
+  "exclude": ["node_modules", "dist", "bundled-extensions"]
+}
