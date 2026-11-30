@@ -212,8 +212,8 @@ async function stageExtension(extDir, id, config, bundledJS) {
   }
 
   const metaData = {
-    id, name: id, version: '1.0.0', bundled: true,
-    bundledAt: new Date().toISOString(),
+    id, name: id, version: '1.0.0',
+    bundled: true, bundledAt: new Date().toISOString(),
   };
 
   const candidates = [
@@ -239,7 +239,6 @@ async function stageExtension(extDir, id, config, bundledJS) {
     log(`    ✓ ${key} image found`, 'success');
   }
 
-  fs.writeFileSync(path.join(stagingDir, 'extension.json'), JSON.stringify(metaData, null, 2));
   log(`    ✓ ${id} staged successfully`, 'success');
   return { name: id, stagingDir, metaData, coverUrl: metaData.cover || null, iconUrl: metaData.icon || null };
 }
@@ -277,8 +276,8 @@ function writeManifest(outputDir, extensions, config) {
   const manifest = {
     extensions: extensions.map((ext) => ({
       id: ext.id, name: ext.name, version: ext.version,
-      ...(ext.description ? { description: ext.description } : {}),
-      ...(ext.author ? { author: ext.author } : {}),
+      description: ext.description,
+      author: ext.author,
       ...(ext.cover ? { cover: ext.cover } : {}),
       ...(ext.icon ? { icon: ext.icon } : {}),
     })),
@@ -351,7 +350,9 @@ async function buildMode(config) {
           if (fs.existsSync(jsPath)) {
             log(`  ⏭ ${id}: source unchanged, re-staging only`, 'debug');
             skippedCount++;
-            const result = await stageExtension(extDir, id, config, null);
+            // Read existing JS file and pass it to stageExtension for re-publishing
+            const existingJS = fs.readFileSync(jsPath, 'utf-8');
+            const result = await stageExtension(extDir, id, config, existingJS);
             results.push(result); successCount++;
             continue;
           }
@@ -467,8 +468,6 @@ async function downloadMode(config) {
         await downloadFile(exeUrl, exeDest);
         let metaData = { id, name: id, version: '1.0.0', bundled: true,
           bundledAt: new Date().toISOString(), methods: DEFAULT_METHODS };
-        try { const metaUrl = `${base}/bundled-extensions/${id}/extension.json`; const metaText = await downloadFileAsText(metaUrl); if (metaText) metaData = { ...metaData, ...JSON.parse(metaText) }; } catch {}
-        fs.writeFileSync(path.join(extOutputDir, 'extension.json'), JSON.stringify(metaData, null, 2));
         results.push({ name: id, stagingDir: extOutputDir, metaData, coverUrl: metaData.cover || null, iconUrl: metaData.icon || null });
         successCount++;
       } catch (error) { console.error(`  ✗ Failed to download ${id}:`, error.message); failCount++; }
@@ -505,16 +504,6 @@ function downloadFile(url, dest) {
     });
     req.on('error', reject);
     req.setTimeout(60000, () => { req.destroy(); reject(new Error(`Timeout downloading ${url}`)); });
-  });
-}
-
-function downloadFileAsText(url) {
-  return new Promise((resolve, reject) => {
-    const lib = url.startsWith('https:') ? https : http;
-    lib.get(url, (res) => {
-      if (res.statusCode !== 200) { res.resume(); return reject(new Error(`HTTP ${res.statusCode}`)); }
-      let data = ''; res.on('data', (chunk) => (data += chunk)); res.on('end', () => resolve(data));
-    }).on('error', reject);
   });
 }
 
