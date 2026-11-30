@@ -1,21 +1,3 @@
-/**
- * wz-extension / bundle-extension.cjs
- * ----------------------------------
- * Compiles TypeScript extensions to CommonJS JavaScript in memory.
- * No dist folder, no WASM, no Extism. Just clean CJS output.
- *
- * Extension structure:
- *   extension/<id>/index.ts + extension_cover.png
- *   extension-lib/index.ts
- *
- * Build output:
- *   bundled-extensions/<id>/<id>.js   (compiled CJS)
- *   bundled-extensions/<id>/extension.json
- *   bundled-extensions/wzread.mf.json
- *
- * Usage: node bundle-extension.cjs
- */
-
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -130,14 +112,55 @@ function compileExtensionLib(extLibDir) {
     }).join('\n');
     throw new Error(`extension-lib compilation errors:\n${errors}`);
   }
-  return libResult.outputText;
+  // Make extension-lib exports available globally so extensions can use
+  // ExtensionClient etc. without importing from @extension-lib.
+  const libJS = libResult.outputText +
+    '\n// Expose extension-lib exports globally for bundled extensions\n' +
+    'for (const _key of Object.keys(exports)) { globalThis[_key] = exports[_key]; }\n';
+  return libJS;
+}
+
+/**
+ * TypeScript transformer that removes import declarations for modules that are
+ * inlined or globally available: @extension-lib, ../../extension-lib/index,
+ * and node-fetch. Also records the imported bindings so callers can replace
+ * references if needed.
+ */
+function stripInlineImports(source, fileName) {
+  const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.ES2020, true);
+
+  const strippedImports = new Set();
+
+  const transformerFactory = (context) => (node) => {
+    if (ts.isImportDeclaration(node)) {
+      const spec = node.moduleSpecifier;
+      if (ts.isStringLiteral(spec)) {
+        const val = spec.text;
+        if (val === '@extension-lib' ||
+            val === '../../extension-lib/index' ||
+            val === 'node-fetch') {
+          strippedImports.add(val);
+          return undefined; 
+        }
+      }
+    }
+    return ts.visitEachChild(node, transformerFactory(context), context);
+  };
+
+  const result = ts.transform(sourceFile, [transformerFactory]);
+  const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });
+  const transformed = printer.printFile(result.transformed[0]);
+
+  return { source: transformed, strippedImports };
 }
 
 function compileExtensionTs(extDir, filePath) {
   const source = fs.readFileSync(filePath, 'utf-8');
+  const { source: strippedSource, strippedImports } = stripInlineImports(source, filePath);
+
   const workspaceRoot = path.resolve(extDir, '..');
 
-  const result = ts.transpileModule(source, {
+  const result = ts.transpileModule(strippedSource, {
     compilerOptions: {
       target: ts.ScriptTarget.ES2020,
       module: ts.ModuleKind.CommonJS,
@@ -149,10 +172,6 @@ function compileExtensionTs(extDir, filePath) {
       declaration: false,
       sourceMap: false,
       baseUrl: workspaceRoot,
-      paths: {
-        '@extension-lib': ['extension-lib/index.ts'],
-        '@extension-lib/*': ['extension-lib/*'],
-      },
     },
     fileName: path.basename(filePath),
     reportDiagnostics: true,
@@ -166,27 +185,19 @@ function compileExtensionTs(extDir, filePath) {
     throw new Error(`TypeScript compilation errors:\n${errors}`);
   }
 
-  const extJS = result.outputText;
+  let extJS = result.outputText;
 
-  // Remove import of @extension-lib from extension output since we inline libJS
-  const cleanedExtJS = extJS.replace(
-    /^import\s+[\s\S]*?from\s+['"]@extension-lib['"];?\s*\n?/m,
-    ''
-  ).replace(
-    /^import\s+[\s\S]*?from\s+['"]\.\.\/\.\.\/extension-lib\/index['"];?\s*\n?/m,
-    ''
-  ).replace(
-    /^import\s+fetch\s+from\s+['"]node-fetch['"];?\s*\n?/m,
-    ''
-  );
-
-  return cleanedExtJS;
+  // @extension-lib and node-fetch imports were stripped before transpilation,
+  // so their symbols resolve to globals exposed by the inlined libJS (for
+  // @extension-lib) or Node's global fetch (for node-fetch). No further
+  // text rewriting is needed on the compiled output.
+  return extJS;
 }
 
-function bundleExtensionJs(extDir, extId, libJS) {
+function bundleExtensionJs(extDir, id, libJS) {
   const indexTsPath = path.join(extDir, 'index.ts');
   const extJS = compileExtensionTs(extDir, indexTsPath);
-  return `// ===== @extension-lib =====\n${libJS}\n\n// ===== Extension: ${extId} =====\n${extJS}`;
+  return `// ===== @extension-lib =====\n${libJS}\n\n// ===== Extension: ${id} =====\n${extJS}`;
 }
 
 async function stageExtension(extDir, id, config, bundledJS) {
@@ -202,7 +213,7 @@ async function stageExtension(extDir, id, config, bundledJS) {
 
   const metaData = {
     id, name: id, version: '1.0.0', bundled: true,
-    bundledAt: new Date().toISOString(), methods: DEFAULT_METHODS,
+    bundledAt: new Date().toISOString(),
   };
 
   const candidates = [
@@ -221,7 +232,6 @@ async function stageExtension(extDir, id, config, bundledJS) {
     const destName = `${baseName}${ext}`;
     const destPath = path.join(stagingDir, destName);
     fs.copyFileSync(candidate, destPath);
-    // Use raw.githubusercontent.com for cover URLs (raw content, not blob page)
     const coverUrl = config.githubRepo
       ? `${config.githubRepo}/bundled-extensions/${id}/${destName}`
       : `./${id}/${destName}`;
@@ -267,9 +277,8 @@ function writeManifest(outputDir, extensions, config) {
   const manifest = {
     extensions: extensions.map((ext) => ({
       id: ext.id, name: ext.name, version: ext.version,
-      description: ext.description, author: ext.author,
-      scriptPath: ext.scriptPath, executable: ext.executable,
-      js: ext.js, platform: ext.platform, language: 'typescript',
+      ...(ext.description ? { description: ext.description } : {}),
+      ...(ext.author ? { author: ext.author } : {}),
       ...(ext.cover ? { cover: ext.cover } : {}),
       ...(ext.icon ? { icon: ext.icon } : {}),
     })),
@@ -312,7 +321,6 @@ async function buildMode(config) {
   log(`Found ${candidates.length} extension(s).`);
   log('Compiling TypeScript to CJS JavaScript in memory (no dist output).', 'success');
 
-  // Step 1: Compile extension-lib first
   const extLibDir = path.resolve(path.join(extensionsDir, '..', 'extension-lib'));
   let libJS = '';
   if (fs.existsSync(extLibDir)) {
@@ -326,7 +334,6 @@ async function buildMode(config) {
     }
   }
 
-  // Step 2: Compile and bundle each extension
   const state = loadBuildState(statePath);
   const results = [];
   let successCount = 0, failCount = 0, skippedCount = 0;
@@ -385,7 +392,7 @@ async function buildMode(config) {
   const manifestExts = results.map((ext) => ({
     id: ext.name, name: ext.metaData.name, version: ext.metaData.version,
     description: ext.metaData.description, author: ext.metaData.author,
-    cover: ext.coverUrl, icon: ext.iconUrl,
+    cover: ext.metaData.cover, icon: ext.metaData.icon,
   }));
   const manifestPath = writeManifest(outputDir, manifestExts, config);
   console.log(`Manifest created: ${manifestPath}`);
@@ -427,7 +434,7 @@ async function assembleMode(config) {
   const manifestExts = results.map((ext) => ({
     id: ext.name, name: ext.metaData.name, version: ext.metaData.version,
     description: ext.metaData.description, author: ext.metaData.author,
-    cover: ext.coverUrl, icon: ext.iconUrl,
+    cover: ext.metaData.cover, icon: ext.metaData.icon,
   }));
   const manifestPath = writeManifest(outputDir, manifestExts, config);
   console.log(`Manifest created: ${manifestPath}`);
@@ -511,28 +518,8 @@ function downloadFileAsText(url) {
   });
 }
 
-function printConfig(config) {
-  console.log('Configuration:');
-  console.log(`  Mode:        ${config.mode}`);
-  console.log(`  Extensions:  ${config.extensionsDir}`);
-  console.log(`  Output:      ${config.outputDir}`);
-  if (config.mode === 'build') {
-    console.log(`  Jobs:        ${config.concurrency}`);
-    console.log(`  Timeout:     ${config.buildTimeoutMs} ms`);
-    console.log(`  Skip unchanged: ${config.skipUnchanged}`);
-    console.log(`  Compiler:    TypeScript (transpileModule, in-memory CJS)`);
-    console.log(`  Output:      compiled CJS as .js`);
-  }
-  console.log(`  Platform:    ${config.platform}`);
-  console.log(`  Language:    typescript`);
-  if (config.githubRepo) console.log(`  GitHub repo: ${config.githubRepo}`);
-  console.log('');
-}
-
 const configPath = path.join(process.cwd(), 'extension.maker.json');
 const config = loadConfig(configPath);
-
-printConfig(config);
 
 (async () => {
   try {
