@@ -2,15 +2,8 @@
   "id": "thunderscans",
   "name": "thunderscans",
   "version": "1.0.0",
-  "description": "",
-  "author": "",
-  "executable": "./thunderscans/thunderscans.js",
-  "scriptPath": "./thunderscans/thunderscans.js",
-  "js": "./thunderscans/thunderscans.js",
-  "platform": "windows",
-  "language": "typescript",
   "bundled": true,
-  "bundledAt": "2026-11-29T09:43:24.047Z",
+  "bundledAt": "2026-11-30T02:52:55.154Z",
   "methods": [
     "search",
     "manga_info",
@@ -21,5 +14,5 @@
     "getLatest",
     "getFiltered"
   ],
-  "cover": "https://github.com/Skippers-droid/wzread-extensions/blob/main/bundled-extensions/bundled-extensions/thunderscans/cover.png"
+  "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/thunderscans/cover.png"
 }

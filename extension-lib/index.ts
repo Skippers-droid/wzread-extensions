@@ -210,4 +210,57 @@ export class ExtensionClient {
         throw new Error(`Unknown method: ${method}`);
     }
   }
+
+  /**
+   * Run as a JSON-RPC server over stdin/stdout.
+   * Reads JSON-RPC requests from stdin, dispatches to registered functions,
+   * and writes results to stdout.
+   */
+  async runRpcServer(): Promise<void> {
+    const readline = require('readline');
+    const rl = readline.createInterface({
+      input: process.stdin,
+      output: process.stdout,
+      terminal: false,
+    });
+
+    for await (const line of rl) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+
+      try {
+        const request = JSON.parse(trimmed);
+        const method = request.method;
+        const params = request.params || [];
+        const id = request.id;
+
+        let result: any;
+        try {
+          result = await this.call(method, params);
+        } catch (err: any) {
+          const errorResponse = {
+            jsonrpc: '2.0',
+            error: { code: -32603, message: err.message },
+            id,
+          };
+          process.stdout.write(JSON.stringify(errorResponse) + '\n');
+          continue;
+        }
+
+        const response = {
+          jsonrpc: '2.0',
+          result,
+          id,
+        };
+        process.stdout.write(JSON.stringify(response) + '\n');
+      } catch (err: any) {
+        const errorResponse = {
+          jsonrpc: '2.0',
+          error: { code: -32700, message: err.message },
+          id: null,
+        };
+        process.stdout.write(JSON.stringify(errorResponse) + '\n');
+      }
+    }
+  }
 }

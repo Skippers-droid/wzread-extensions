@@ -2,15 +2,8 @@
   "id": "roliascan",
   "name": "roliascan",
   "version": "1.0.0",
-  "description": "",
-  "author": "",
-  "executable": "./roliascan/roliascan.js",
-  "scriptPath": "./roliascan/roliascan.js",
-  "js": "./roliascan/roliascan.js",
-  "platform": "windows",
-  "language": "typescript",
   "bundled": true,
-  "bundledAt": "2026-11-29T09:43:23.948Z",
+  "bundledAt": "2026-11-30T02:52:55.149Z",
   "methods": [
     "search",
     "manga_info",
@@ -21,5 +14,5 @@
     "getLatest",
     "getFiltered"
   ],
-  "cover": "https://github.com/Skippers-droid/wzread-extensions/blob/main/bundled-extensions/bundled-extensions/roliascan/cover.png"
+  "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/roliascan/cover.png"
 }

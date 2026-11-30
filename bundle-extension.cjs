@@ -24,7 +24,7 @@ const ts = require('typescript');
 
 const MANIFEST_NAME = 'wzread.mf.json';
 const BUILD_STATE_NAME = '.buildstate.json';
-const JS_NAME = '.js';
+const JS_NAME = '.cjs';
 const DEFAULT_METHODS = [
   'search',
   'manga_info',
@@ -172,6 +172,12 @@ function compileExtensionTs(extDir, filePath) {
   const cleanedExtJS = extJS.replace(
     /^import\s+[\s\S]*?from\s+['"]@extension-lib['"];?\s*\n?/m,
     ''
+  ).replace(
+    /^import\s+[\s\S]*?from\s+['"]\.\.\/\.\.\/extension-lib\/index['"];?\s*\n?/m,
+    ''
+  ).replace(
+    /^import\s+fetch\s+from\s+['"]node-fetch['"];?\s*\n?/m,
+    ''
   );
 
   return cleanedExtJS;
@@ -195,10 +201,7 @@ async function stageExtension(extDir, id, config, bundledJS) {
   }
 
   const metaData = {
-    id, name: id, version: '1.0.0', description: '', author: '',
-    executable: `./${id}/${nameJS}`, scriptPath: `./${id}/${nameJS}`,
-    js: `./${id}/${nameJS}`, platform: config.platform,
-    language: 'typescript', bundled: true,
+    id, name: id, version: '1.0.0', bundled: true,
     bundledAt: new Date().toISOString(), methods: DEFAULT_METHODS,
   };
 
@@ -218,10 +221,11 @@ async function stageExtension(extDir, id, config, bundledJS) {
     const destName = `${baseName}${ext}`;
     const destPath = path.join(stagingDir, destName);
     fs.copyFileSync(candidate, destPath);
-    const url = config.githubRepo
+    // Use raw.githubusercontent.com for cover URLs (raw content, not blob page)
+    const coverUrl = config.githubRepo
       ? `${config.githubRepo}/bundled-extensions/${id}/${destName}`
       : `./${id}/${destName}`;
-    metaData[key] = url;
+    metaData[key] = coverUrl;
     log(`    ✓ ${key} image found`, 'success');
   }
 
@@ -381,8 +385,6 @@ async function buildMode(config) {
   const manifestExts = results.map((ext) => ({
     id: ext.name, name: ext.metaData.name, version: ext.metaData.version,
     description: ext.metaData.description, author: ext.metaData.author,
-    scriptPath: ext.metaData.scriptPath, executable: ext.metaData.executable,
-    js: ext.js, platform: ext.metaData.platform, language: 'typescript',
     cover: ext.coverUrl, icon: ext.iconUrl,
   }));
   const manifestPath = writeManifest(outputDir, manifestExts, config);
@@ -425,8 +427,6 @@ async function assembleMode(config) {
   const manifestExts = results.map((ext) => ({
     id: ext.name, name: ext.metaData.name, version: ext.metaData.version,
     description: ext.metaData.description, author: ext.metaData.author,
-    scriptPath: ext.metaData.scriptPath, executable: ext.metaData.executable,
-    js: ext.js, platform: ext.metaData.platform, language: ext.metaData.language,
     cover: ext.coverUrl, icon: ext.iconUrl,
   }));
   const manifestPath = writeManifest(outputDir, manifestExts, config);
@@ -458,10 +458,8 @@ async function downloadMode(config) {
         const exeUrl = `${base}/bundled-extensions/${id}/${nameJS}`;
         const exeDest = path.join(extOutputDir, nameJS);
         await downloadFile(exeUrl, exeDest);
-        let metaData = { id, name: id, version: '1.0.0', description: '', author: '',
-          executable: `./${id}/${nameJS}`, scriptPath: `./${id}/${nameJS}`,
-          js: `./${id}/${nameJS}`, platform: config.platform, language: 'typescript',
-          bundled: true, bundledAt: new Date().toISOString(), methods: DEFAULT_METHODS };
+        let metaData = { id, name: id, version: '1.0.0', bundled: true,
+          bundledAt: new Date().toISOString(), methods: DEFAULT_METHODS };
         try { const metaUrl = `${base}/bundled-extensions/${id}/extension.json`; const metaText = await downloadFileAsText(metaUrl); if (metaText) metaData = { ...metaData, ...JSON.parse(metaText) }; } catch {}
         fs.writeFileSync(path.join(extOutputDir, 'extension.json'), JSON.stringify(metaData, null, 2));
         results.push({ name: id, stagingDir: extOutputDir, metaData, coverUrl: metaData.cover || null, iconUrl: metaData.icon || null });
@@ -475,8 +473,6 @@ async function downloadMode(config) {
   const manifestExts = results.map((ext) => ({
     id: ext.name, name: ext.metaData.name, version: ext.metaData.version,
     description: ext.metaData.description, author: ext.metaData.author,
-    scriptPath: ext.metaData.scriptPath, executable: ext.metaData.executable,
-    js: ext.js, platform: ext.metaData.platform, language: ext.metaData.language,
     cover: ext.coverUrl, icon: ext.iconUrl,
   }));
   const manifestPath = writeManifest(outputDir, manifestExts, config);

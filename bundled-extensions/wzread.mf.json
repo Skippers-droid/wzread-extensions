@@ -4,49 +4,29 @@
       "id": "qimanga",
       "name": "qimanga",
       "version": "1.0.0",
-      "description": "",
-      "author": "",
-      "scriptPath": "./qimanga/qimanga.js",
-      "executable": "./qimanga/qimanga.js",
-      "platform": "windows",
       "language": "typescript",
-      "cover": "https://github.com/Skippers-droid/wzread-extensions/blob/main/bundled-extensions/bundled-extensions/qimanga/cover.png"
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/qimanga/cover.png"
     },
     {
       "id": "roliascan",
       "name": "roliascan",
       "version": "1.0.0",
-      "description": "",
-      "author": "",
-      "scriptPath": "./roliascan/roliascan.js",
-      "executable": "./roliascan/roliascan.js",
-      "platform": "windows",
       "language": "typescript",
-      "cover": "https://github.com/Skippers-droid/wzread-extensions/blob/main/bundled-extensions/bundled-extensions/roliascan/cover.png"
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/roliascan/cover.png"
     },
     {
       "id": "thunderscans",
       "name": "thunderscans",
       "version": "1.0.0",
-      "description": "",
-      "author": "",
-      "scriptPath": "./thunderscans/thunderscans.js",
-      "executable": "./thunderscans/thunderscans.js",
-      "platform": "windows",
       "language": "typescript",
-      "cover": "https://github.com/Skippers-droid/wzread-extensions/blob/main/bundled-extensions/bundled-extensions/thunderscans/cover.png"
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/thunderscans/cover.png"
     },
     {
       "id": "vortexscans",
       "name": "vortexscans",
       "version": "1.0.0",
-      "description": "",
-      "author": "",
-      "scriptPath": "./vortexscans/vortexscans.js",
-      "executable": "./vortexscans/vortexscans.js",
-      "platform": "windows",
       "language": "typescript",
-      "cover": "https://github.com/Skippers-droid/wzread-extensions/blob/main/bundled-extensions/bundled-extensions/vortexscans/cover.png"
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/vortexscans/cover.png"
     }
   ]
 }
