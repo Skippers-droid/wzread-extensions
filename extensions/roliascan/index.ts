@@ -17,6 +17,14 @@ const AUTH_URL = 'https://roliascan.com/auth';
 const TOKEN_T = '52e1c3e5cc3f1d07';
 const TOKEN_TS = '1787211165';
 
+function normalizePage(page: any): number {
+  if (typeof page === 'string' && page.includes('Mozilla/')) {
+    return 1;
+  }
+  const parsed = parseInt(String(page), 10);
+  return isNaN(parsed) ? 1 : parsed;
+}
+
 const config: ExtensionConfig = {
   id: 'roliascan',
   name: 'Roliascan',
@@ -210,6 +218,7 @@ async function getLatest(
   per_page: number;
   has_more: boolean;
 }> {
+  const normalizedPage = normalizePage(page);
   const url = `${API_URL}/load`;
   const res = await fetch(url, {
     method: 'POST',
@@ -218,7 +227,7 @@ async function getLatest(
       'User-Agent': userAgent,
     },
     body: JSON.stringify({
-      page,
+      page: normalizedPage,
       search: '',
       years: '[]',
       genres: '[]',
@@ -248,7 +257,7 @@ async function getLatest(
   return {
     data: results,
     total: results.length,
-    page,
+    page: normalizedPage,
     per_page: 20,
     has_more: results.length === 20,
   };
@@ -264,6 +273,7 @@ async function getPopular(
   per_page: number;
   has_more: boolean;
 }> {
+  const normalizedPage = normalizePage(page);
   const url = `${API_URL}/load`;
   const res = await fetch(url, {
     method: 'POST',
@@ -272,7 +282,7 @@ async function getPopular(
       'User-Agent': userAgent,
     },
     body: JSON.stringify({
-      page,
+      page: normalizedPage,
       search: '',
       years: '[]',
       genres: '[]',
@@ -302,7 +312,7 @@ async function getPopular(
   return {
     data: results,
     total: results.length,
-    page,
+    page: normalizedPage,
     per_page: 20,
     has_more: results.length === 20,
   };
@@ -363,11 +373,35 @@ async function mangaInfo(
 }
 
 async function getChapterImages(
-  chapterId: string,
+  bookId: string,
   userAgent: string,
+  chapter: string,
   page = 1,
   perPage = 5,
 ): Promise<ChapterImages> {
+  const chapterNum = chapter.replace('chapter-', '');
+  const mangaUrl = `${BASE_URL}/manga/${bookId}/`;
+  const html = await fetchHtml(mangaUrl, userAgent);
+  const mangaId = extractMangaIdFromHtml(html);
+  
+  const chaptersUrl = `${AUTH_URL}/manga-chapters?manga_id=${mangaId}&offset=0&limit=500&order=DESC&_t=${TOKEN_T}&_ts=${TOKEN_TS}`;
+  const chaptersResponse: any = await fetchJson(chaptersUrl, userAgent);
+  
+  let chapterId: string | null = null;
+  if (chaptersResponse.success && chaptersResponse.chapters) {
+    const chapterData = chaptersResponse.chapters.find((item: any) => 
+      parseFloat(item.chapter) === parseFloat(chapterNum)
+    );
+    if (chapterData) {
+      const idMatch = chapterData.url.match(/\/ch(\d+)-|\/ch(\d+)\//);
+      chapterId = idMatch ? (idMatch[1] || idMatch[2]) : null;
+    }
+  }
+  
+  if (!chapterId) {
+    return { images: [], total: 0, page, per_page: perPage, has_more: false };
+  }
+  
   const url = `${AUTH_URL}/chapter-content?chapter_id=${chapterId}`;
   const response: any = await fetchJson(url, userAgent);
 
@@ -392,9 +426,7 @@ client.setGetPopular(getPopular);
 client.setGetLatest(getLatest);
 client.setGetFiltered(getFiltered);
 client.setMangaInfo(mangaInfo);
-client.setChapterImages((chapterId, ua, chapter, page, perPage) =>
-  getChapterImages(chapterId, ua, page, perPage),
-);
+client.setChapterImages(getChapterImages);
 
 // Extism plugin entry point
 export async function handleCall(method: string, params: any[]): Promise<any> {

@@ -87,7 +87,7 @@ function saveBuildState(statePath, state) {
 function jsName(extId) { return `${extId}${JS_NAME}`; }
 
 function compileExtensionLib(extLibDir) {
-  const libTsPath = path.join(extLibDir, 'index.ts');
+  const libTsPath = path.join(extLibDir, 'lib.ts');
   if (!fs.existsSync(libTsPath)) return '';
   const libSource = fs.readFileSync(libTsPath, 'utf-8');
   const libResult = ts.transpileModule(libSource, {
@@ -102,30 +102,22 @@ function compileExtensionLib(extLibDir) {
       declaration: false,
       sourceMap: false,
     },
-    fileName: 'extension-lib/index.ts',
+    fileName: 'extension-lib/lib.ts',
     reportDiagnostics: true,
   });
   if (libResult.diagnostics && libResult.diagnostics.length > 0) {
     const errors = libResult.diagnostics.map(d => {
       const msg = ts.flattenDiagnosticMessageText(d.messageText, ' ');
-      return `extension-lib/index.ts(${d.start},${d.length}): error TS${d.code}: ${msg}`;
+      return `extension-lib/lib.ts(${d.start},${d.length}): error TS${d.code}: ${msg}`;
     }).join('\n');
     throw new Error(`extension-lib compilation errors:\n${errors}`);
   }
-  // Make extension-lib exports available globally so extensions can use
-  // ExtensionClient etc. without importing from @extension-lib.
   const libJS = libResult.outputText +
     '\n// Expose extension-lib exports globally for bundled extensions\n' +
     'for (const _key of Object.keys(exports)) { globalThis[_key] = exports[_key]; }\n';
   return libJS;
 }
 
-/**
- * TypeScript transformer that removes import declarations for modules that are
- * inlined or globally available: @extension-lib, ../../extension-lib/index,
- * and node-fetch. Also records the imported bindings so callers can replace
- * references if needed.
- */
 function stripInlineImports(source, fileName) {
   const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.ES2020, true);
 
@@ -186,11 +178,6 @@ function compileExtensionTs(extDir, filePath) {
   }
 
   let extJS = result.outputText;
-
-  // @extension-lib and node-fetch imports were stripped before transpilation,
-  // so their symbols resolve to globals exposed by the inlined libJS (for
-  // @extension-lib) or Node's global fetch (for node-fetch). No further
-  // text rewriting is needed on the compiled output.
   return extJS;
 }
 
@@ -350,7 +337,6 @@ async function buildMode(config) {
           if (fs.existsSync(jsPath)) {
             log(`  ⏭ ${id}: source unchanged, re-staging only`, 'debug');
             skippedCount++;
-            // Read existing JS file and pass it to stageExtension for re-publishing
             const existingJS = fs.readFileSync(jsPath, 'utf-8');
             const result = await stageExtension(extDir, id, config, existingJS);
             results.push(result); successCount++;

@@ -2,97 +2,47 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ExtensionClient = void 0;
+exports.createMangaReaderExtension = createMangaReaderExtension;
+exports.matchAll = matchAll;
+exports.deduplicateResults = deduplicateResults;
 class ExtensionClient {
     constructor(config, userAgent) {
         this.functions = {};
         this.config = config;
         this.userAgent = userAgent ?? '';
     }
-    getId() {
-        return this.config.id;
-    }
-    getName() {
-        return this.config.name;
-    }
-    getVersion() {
-        return this.config.version;
-    }
-    getDescription() {
-        return this.config.description;
-    }
-    getAuthor() {
-        return this.config.author;
-    }
-    getCover() {
-        return this.config.cover;
-    }
-    getUserAgent() {
-        return this.userAgent;
-    }
-    setUserAgent(ua) {
-        this.userAgent = ua;
-    }
-    setSearch(fn) {
-        this.functions.search = fn;
-    }
-    setGetPopular(fn) {
-        this.functions.getPopular = fn;
-    }
-    setGetLatest(fn) {
-        this.functions.getLatest = fn;
-    }
-    setGetFiltered(fn) {
-        this.functions.getFiltered = fn;
-    }
-    setMangaInfo(fn) {
-        this.functions.mangaInfo = fn;
-    }
-    setChapterImages(fn) {
-        this.functions.chapterImages = fn;
-    }
+    getId() { return this.config.id; }
+    getName() { return this.config.name; }
+    getVersion() { return this.config.version; }
+    getDescription() { return this.config.description; }
+    getAuthor() { return this.config.author; }
+    getCover() { return this.config.cover ?? ''; }
+    getUserAgent() { return this.userAgent; }
+    setUserAgent(ua) { this.userAgent = ua; }
+    setSearch(fn) { this.functions.search = fn; }
+    setGetPopular(fn) { this.functions.getPopular = fn; }
+    setGetLatest(fn) { this.functions.getLatest = fn; }
+    setGetFiltered(fn) { this.functions.getFiltered = fn; }
+    setGetPagination(fn) { this.functions.getPagination = fn; }
+    setMangaInfo(fn) { this.functions.mangaInfo = fn; }
+    setChapterImages(fn) { this.functions.chapterImages = fn; }
     async call(method, params) {
         const ua = this.userAgent;
         switch (method) {
-            case 'search':
-                return await this.functions.search?.(params[0] || '', ua);
-            case 'getPopular':
-                return await this.functions.getPopular?.(ua, params[0] || 1);
-            case 'getLatest':
-                return await this.functions.getLatest?.(ua, params[0] || 1);
-            case 'getFiltered':
-                return await this.functions.getFiltered?.(params[0] || '', ua, params[2] ?? params[1] ?? 1);
-            case 'manga_info':
-                return await this.functions.mangaInfo?.(params[0] || '', ua);
-            case 'get_chapter_images':
-                return await this.functions.chapterImages?.(params[0] || '', ua, params[1] || '', // chapter (e.g. "chapter-56")
-                params[2] || 1, // page
-                params[3] || 5);
-            case 'extension_info':
-                return {
-                    id: this.config.id,
-                    name: this.config.name,
-                    version: this.config.version,
-                    description: this.config.description,
-                    author: this.config.author,
-                    cover: this.config.cover,
-                    icon: this.config.icon,
-                };
-            default:
-                throw new Error(`Unknown method: ${method}`);
+            case 'search': return await this.functions.search?.(params[0] || '', ua);
+            case 'getPopular': return await this.functions.getPopular?.(ua, params[0] || 1);
+            case 'getLatest': return await this.functions.getLatest?.(ua, params[0] || 1);
+            case 'getFiltered': return await this.functions.getFiltered?.(params[0] || '', ua, params[2] ?? params[1] ?? 1);
+            case 'getPagination': return await this.functions.getPagination?.(ua, params[0] || 1);
+            case 'manga_info': return await this.functions.mangaInfo?.(params[0] || '', ua);
+            case 'get_chapter_images': return await this.functions.chapterImages?.(params[0] || '', ua, params[1] || '', params[2] || 1, params[3] || 5);
+            case 'extension_info': return { id: this.config.id, name: this.config.name, version: this.config.version, description: this.config.description, author: this.config.author, cover: this.config.cover, icon: this.config.icon };
+            default: throw new Error(`Unknown method: ${method}`);
         }
     }
-    /**
-     * Run as a JSON-RPC server over stdin/stdout.
-     * Reads JSON-RPC requests from stdin, dispatches to registered functions,
-     * and writes results to stdout.
-     */
     async runRpcServer() {
         const readline = require('readline');
-        const rl = readline.createInterface({
-            input: process.stdin,
-            output: process.stdout,
-            terminal: false,
-        });
+        const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: false });
         for await (const line of rl) {
             const trimmed = line.trim();
             if (!trimmed)
@@ -107,33 +57,178 @@ class ExtensionClient {
                     result = await this.call(method, params);
                 }
                 catch (err) {
-                    const errorResponse = {
-                        jsonrpc: '2.0',
-                        error: { code: -32603, message: err.message },
-                        id,
-                    };
-                    process.stdout.write(JSON.stringify(errorResponse) + '\n');
+                    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', error: { code: -32603, message: err.message }, id }) + '\n');
                     continue;
                 }
-                const response = {
-                    jsonrpc: '2.0',
-                    result,
-                    id,
-                };
-                process.stdout.write(JSON.stringify(response) + '\n');
+                process.stdout.write(JSON.stringify({ jsonrpc: '2.0', result, id }) + '\n');
             }
             catch (err) {
-                const errorResponse = {
-                    jsonrpc: '2.0',
-                    error: { code: -32700, message: err.message },
-                    id: null,
-                };
-                process.stdout.write(JSON.stringify(errorResponse) + '\n');
+                process.stdout.write(JSON.stringify({ jsonrpc: '2.0', error: { code: -32700, message: err.message }, id: null }) + '\n');
             }
         }
     }
 }
 exports.ExtensionClient = ExtensionClient;
+function matchAll(re, html) { return Array.from(html.matchAll(re)); }
+function deduplicateResults(results) {
+    const seen = new Set();
+    return results.filter((item) => { if (seen.has(item.id))
+        return false; seen.add(item.id); return true; });
+}
+function createMangaReaderExtension(config, extConfig, defaultUA) {
+    const client = new ExtensionClient(extConfig);
+    const BASE_URL = config.baseUrl;
+    const AJAX_URL = config.ajaxUrl || `${BASE_URL}/wp-admin/admin-ajax.php`;
+    async function fetchHtml(url, userAgent, init = {}) {
+        const res = await fetch(url, { ...init, headers: { 'User-Agent': userAgent, ...(init.headers || {}) } });
+        if (!res.ok)
+            throw new Error(`HTTP error! status: ${res.status}`);
+        return res.text();
+    }
+    const parseCard = config.parseCard || defaultParseCard(config.cardClass);
+    const parseMangaInfo = config.parseMangaInfo || defaultParseMangaInfo(config);
+    const parseChapterImages = config.parseChapterImages || defaultParseChapterImages(config);
+    const parseChapters = config.parseChapters || defaultParseChapters(config);
+    function defaultParseCard(cardClass) {
+        const cls = cardClass.replace(/[.\\+*?[^\]$(){}=!<>|:-]/g, '\\$&');
+        const re = new RegExp(`<div class="${cls}">[\\s\\S]*?<a href="([^"]+)" title="([^"]+)">[\\s\\S]*?<img[^>]*src="([^"]+)"[^>]*>[\\s\\S]*?<div class="tt">([^<]+)</div>[\\s\\S]*?<span class="type ([^"]+)"></span>`, 'g');
+        return (html) => {
+            const items = [];
+            for (const cap of matchAll(re, html)) {
+                const url = cap[1], title = cap[2], cover = cap[3], titleText = cap[4].trim(), type = cap[5].trim();
+                const id = url.match(/\/manga\/([^\/]+)\/?/)?.[1] || url;
+                items.push({ id, slug: id, title: titleText || title, cover, status: 'Ongoing', type: type || 'Unknown' });
+            }
+            return deduplicateResults(items);
+        };
+    }
+    function defaultParseMangaInfo(cfg) {
+        return (html, identifier) => {
+            const titleM = /<h1 class="entry-title"[^>]*>([^<]+)<\/h1>/.exec(html);
+            const title = titleM ? titleM[1].trim() : identifier;
+            const coverM = /<div class="thumb"[^>]*>[\s\S]*?<img[^>]*src="([^"]+)"[^>]*>/.exec(html);
+            const cover = coverM ? coverM[1] : '';
+            const descM = /<div class="entry-content entry-content-single"[^>]*>[\s\S]*?<p>([\s\S]*?)<\/p>/.exec(html);
+            const description = descM ? descM[1].replace(/<[^>]+>/g, '').trim() : '';
+            const getMeta = (label) => { const re = new RegExp(`<td>${label}</td>\\s*<td>([^<]+)</td>`); const m = re.exec(html); return m ? m[1].trim() : ''; };
+            const status = getMeta('Status'), type = getMeta('Type'), author = getMeta('Author'), artist = getMeta('Artist');
+            const genres = [];
+            const genreRe = /<a href="[^"]*\/genres\/[^\/]+\/" rel="tag">([^<]+)<\/a>/g;
+            for (const cap of matchAll(genreRe, html))
+                genres.push(cap[1].trim());
+            const chapters = [];
+            const chRe = /<li data-num="(\d+)">[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>[\s\S]*?<span class="chapternum">([^<]+)<\/span>[\s\S]*?<span class="chapterdate">([^<]+)<\/span>/g;
+            for (const cap of matchAll(chRe, html)) {
+                const number = parseInt(cap[1], 10) || 0, chapterUrl = cap[2], chapterTitle = cap[3].trim(), date = cap[4].trim();
+                const slug = chapterUrl.match(/\/([^\/]+-chapter-\d+)\/?/)?.[1] || `chapter-${number}`;
+                chapters.push({ number, slug, title: chapterTitle, date, url: chapterUrl });
+            }
+            chapters.sort((a, b) => a.number - b.number);
+            return { id: identifier, slug: identifier, title, alt_title: '', description, cover, author, artist, status: status || 'Unknown', type: type || 'Unknown', genres, chapters };
+        };
+    }
+    function defaultParseChapterImages(cfg) {
+        return (html) => {
+            const images = [];
+            const readerAreaM = /<div id="readerarea"[^>]*>([\s\S]*?)<\/div>/.exec(html);
+            if (readerAreaM) {
+                const imgRe = /<img[^>]*src="([^"]+)"[^>]*>/g;
+                for (const cap of matchAll(imgRe, readerAreaM[1])) {
+                    let src = cap[1];
+                    if (!src.includes('data:') && !src.includes('blank') && !src.includes('loading'))
+                        images.push(src);
+                }
+            }
+            if (images.length === 0) {
+                const altRe = /https:\/\/cdn\.[^"]+\.webp/g;
+                for (const cap of matchAll(altRe, html))
+                    images.push(cap[0]);
+            }
+            return images;
+        };
+    }
+    function defaultParseChapters(cfg) {
+        return (html) => {
+            const chapters = [];
+            const chRe = /<li data-num="(\d+)">[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>[\s\S]*?<span class="chapternum">([^<]+)<\/span>[\s\S]*?<span class="chapterdate">([^<]+)<\/span>/g;
+            for (const cap of matchAll(chRe, html)) {
+                const number = parseInt(cap[1], 10) || 0, chapterUrl = cap[2], chapterTitle = cap[3].trim(), date = cap[4].trim();
+                const slug = chapterUrl.match(/\/([^\/]+-chapter-\d+)\/?/)?.[1] || `chapter-${number}`;
+                chapters.push({ number, slug, title: chapterTitle, date, url: chapterUrl });
+            }
+            chapters.sort((a, b) => a.number - b.number);
+            return chapters;
+        };
+    }
+    async function search(query, userAgent) {
+        const url = config.searchUrl ? config.searchUrl(query) : `${BASE_URL}/?s=${encodeURIComponent(query)}`;
+        const html = await fetchHtml(url, userAgent);
+        return { data: parseCard(html), total: 0, page: 1, per_page: 0, has_more: false };
+    }
+    async function getPopular(userAgent, page = 1) {
+        const url = config.popularBaseUrl || BASE_URL;
+        const fullUrl = page <= 1 ? url : `${url}/page/${page}/`;
+        const html = await fetchHtml(fullUrl, userAgent);
+        return { data: parseCard(html), total: 0, page: 1, per_page: 0, has_more: false };
+    }
+    async function getLatest(userAgent, page = 1) {
+        const url = config.latestBaseUrl || `${BASE_URL}/page/1/`;
+        const fullUrl = page <= 1 ? url : `${BASE_URL}/page/${page}/`;
+        const html = await fetchHtml(fullUrl, userAgent);
+        return { data: parseCard(html), total: 0, page, per_page: 0, has_more: true };
+    }
+    async function getPagination(userAgent, page = 1) {
+        const url = config.paginationBaseUrl || `${BASE_URL}/page/1/`;
+        const fullUrl = page <= 1 ? url : url.replace('/page/1/', `/page/${page}/`);
+        const html = await fetchHtml(fullUrl, userAgent);
+        return { data: parseCard(html), total: 0, page, per_page: 0, has_more: true };
+    }
+    async function getFiltered(filter, userAgent, page = 1) {
+        const base = config.filterBaseUrl || `${BASE_URL}/manga/`;
+        const url = page <= 1 ? `${base}?${filter}` : `${base}page/${page}/?${filter}`;
+        try {
+            const html = await fetchHtml(url, userAgent);
+            return { data: parseCard(html), total: 0, page, per_page: 12, has_more: true };
+        }
+        catch (e) {
+            const msg = e instanceof Error ? e.message : String(e);
+            if (msg.includes('404'))
+                return { data: [], total: 0, page, per_page: 12, has_more: false };
+            throw e;
+        }
+    }
+    async function mangaInfo(identifier, userAgent) {
+        const url = config.mangaUrl ? config.mangaUrl(identifier) : `${BASE_URL}/manga/${identifier}/`;
+        const html = await fetchHtml(url, userAgent);
+        return parseMangaInfo(html, identifier);
+    }
+    async function getChapterImages(bookId, userAgent, chapter = 'chapter-1', page = 1, perPage = 5) {
+        const chapterNum = chapter.replace('chapter-', '');
+        const url = config.chapterUrl ? config.chapterUrl(bookId, chapterNum) : `${BASE_URL}/${bookId}-chapter-${chapterNum}/`;
+        try {
+            const html = await fetchHtml(url, userAgent);
+            const allImages = parseChapterImages(html);
+            const total = allImages.length;
+            const start = (page - 1) * perPage;
+            const end = Math.min(start + perPage, total);
+            return { images: start < total ? allImages.slice(start, end) : [], total, page, per_page: perPage, has_more: end < total };
+        }
+        catch (e) {
+            const msg = e instanceof Error ? e.message : String(e);
+            if (msg.includes('404'))
+                return { images: [], total: 0, page, per_page: perPage, has_more: false };
+            throw e;
+        }
+    }
+    client.setSearch(search);
+    client.setGetPopular(getPopular);
+    client.setGetLatest(getLatest);
+    client.setGetPagination(getPagination);
+    client.setGetFiltered(getFiltered);
+    client.setMangaInfo(mangaInfo);
+    client.setChapterImages(getChapterImages);
+    return client;
+}
 
 // Expose extension-lib exports globally for bundled extensions
 for (const _key of Object.keys(exports)) { globalThis[_key] = exports[_key]; }
@@ -144,328 +239,95 @@ for (const _key of Object.keys(exports)) { globalThis[_key] = exports[_key]; }
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.config = exports.client = void 0;
 exports.handleCall = handleCall;
-exports.search = search;
-exports.getPopular = getPopular;
-exports.getLatest = getLatest;
-exports.getFiltered = getFiltered;
-exports.mangaInfo = mangaInfo;
-exports.getChapterImages = getChapterImages;
-// thunderscans/index.ts - TypeScript extension for WZREAD
-// Scrapes ThunderScans EN (https://en-thunderscans.com) HTML pages.
-//
-// Endpoints used (all HTML scraping, no JSON API):
-//   search        GET  https://en-thunderscans.com/?s={query}
-//   getPopular    GET  https://en-thunderscans.com/                      (Popular Today)
-//   getLatest     GET  https://en-thunderscans.com/                      (Latest Comics on homepage)
-//   getFiltered   GET  https://en-thunderscans.com/comics/page/{page}/?{filter}
-//   mangaInfo     GET  https://en-thunderscans.com/comics/{identifier}/
-//   getChapterImages GET https://en-thunderscans.com/{bookId}-{chapter}/   (slug-chapter)
 const BASE_URL = 'https://en-thunderscans.com';
-const AJAX_URL = `${BASE_URL}/wp-admin/admin-ajax.php`;
 const config = {
     id: 'thunderscans',
     name: 'ThunderScans',
     version: '1.0.0',
     description: 'ThunderScans EN extension - Read comics from ThunderScans',
     author: 'wzread',
-    cover: './extension_cover.png',
-    icon: './extension_icon.png',
 };
 exports.config = config;
-const client = new ExtensionClient(config);
-exports.client = client;
-const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
-async function fetchHtml(url, userAgent, init = {}) {
-    const res = await fetch(url, {
-        ...init,
-        headers: { 'User-Agent': userAgent, ...(init.headers || {}) },
-    });
-    if (!res.ok) {
-        throw new Error(`HTTP error! status: ${res.status}`);
-    }
-    return res.text();
-}
-async function postForm(url, userAgent, fields) {
-    const body = new URLSearchParams(fields).toString();
-    return fetchHtml(url, userAgent, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body,
-    });
-}
-/* ---------- parsing helpers ---------- */
-function matchAll(re, html) {
-    return Array.from(html.matchAll(re));
-}
-function slugFromUrl(url) {
-    const m = /\/comics\/([^\/]+)\/?/.exec(url);
-    return m ? m[1] : '';
-}
-// Match a series card:
-//
-//   <div class="CLASS"> ... <a href="URL" title="TITLE"> ... <img src="IMG"> ...
-//   <div class="tt">TITLE_TEXT</div> ... <span class="status-dot STATUS_CLASS"></span> ... <i>STATUS_TEXT</i>
-//
-// Used for search results (<div class="bs">), Popular Today (<div class="bs">)
-// and Latest Comics (<div class="bs styletere 5">).
-function parseResultCards(html, cardClass) {
+const mangaReaderConfig = {
+    baseUrl: BASE_URL,
+    cardClass: 'bs',
+    latestBaseUrl: BASE_URL,
+    popularBaseUrl: BASE_URL,
+    filterBaseUrl: `${BASE_URL}/comics/`,
+    paginationBaseUrl: `${BASE_URL}/page/1/`,
+    searchUrl: (query) => `${BASE_URL}/?s=${encodeURIComponent(query)}`,
+    mangaUrl: (id) => `${BASE_URL}/comics/${id}/`,
+    chapterUrl: (bookId, chapter) => `${BASE_URL}/${bookId}-${chapter}/`,
+};
+const extension = new MangaReaderExtension(config, mangaReaderConfig, '');
+extension.getClient().setSearch(extension['search'].bind(extension));
+extension.getClient().setGetPopular(extension['getPopular'].bind(extension));
+extension.getClient().setGetLatest(extension['getLatest'].bind(extension));
+extension.getClient().setGetPagination(extension['getPagination'].bind(extension));
+extension.getClient().setGetFiltered(extension['getFiltered'].bind(extension));
+extension.getClient().setMangaInfo(extension['mangaInfo'].bind(extension));
+extension.getClient().setChapterImages(extension['getChapterImages'].bind(extension));
+const originalParseCard = extension['parseCard'].bind(extension);
+extension['parseCard'] = (html, cardClass) => {
     const cls = cardClass.replace(/[.\\+*?[^\]$(){}=!<>|:-]/g, '\\$&');
-    const re = new RegExp(`<div class="${cls}">[\\s\\S]*?<a href="([^"]+)" title="([^"]+)">[\\s\\S]*?<img[^>]*src="([^"]+)"[^>]*>[\\s\\S]*?<div class="tt">([^<]+)</div>[\\s\\S]*?<span class="status-dot ([^"]+)"></span>[\\s\\S]*?<i>([^<]+)</i>`, 'g');
+    let re;
+    if (cardClass.includes('styletere')) {
+        re = new RegExp(`<div class="${cls}[^"]*">[\\s\\S]*?<a href="([^"]+)" title="([^"]+)">[\\s\\S]*?<img[^>]*src="([^"]+)"[^>]*>[\\s\\S]*?<div class="tt">([^<]+)</div>[\\s\\S]*?<span class="status-dot ([^"]+)"></span>[\\s\\S]*?<i>([^<]+)</i>`, 'g');
+    }
+    else {
+        re = new RegExp(`<div class="${cls}">[\\s\\S]*?<a href="([^"]+)" title="([^"]+)">[\\s\\S]*?<img[^>]*src="([^"]+)"[^>]*>[\\s\\S]*?<div class="tt">([^<]+)</div>[\\s\\S]*?<span class="status-dot ([^"]+)"></span>[\\s\\S]*?<i>([^<]+)</i>`, 'g');
+    }
     const items = [];
+    const matchAll = extension['matchAll'].bind(extension);
+    const deduplicateResults = extension['deduplicateResults'].bind(extension);
     for (const cap of matchAll(re, html)) {
-        const url = cap[1];
-        const title = cap[2];
-        const cover = cap[3];
-        const titleText = cap[4].trim();
-        const statusText = cap[6].trim();
-        const id = slugFromUrl(url);
-        items.push({
-            id,
-            slug: id,
-            title: titleText || title,
-            cover,
-            status: statusText,
-            type: 'Unknown',
-        });
+        const url = cap[1], title = cap[2], cover = cap[3], titleText = cap[4].trim(), statusText = cap[6]?.trim() || '';
+        const id = url.match(/\/comics\/([^\/]+)\/?/)?.[1] || url;
+        items.push({ id, slug: id, title: titleText || title, cover, status: statusText, type: 'Unknown' });
     }
-    return items;
-}
-/* ---------- extension methods ---------- */
-async function search(query, userAgent) {
-    let lastError;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-            const url = `${BASE_URL}/?s=${encodeURIComponent(query)}`;
-            const html = await fetchHtml(url, userAgent);
-            const data = parseResultCards(html, 'bs');
-            return {
-                data,
-                total: data.length,
-                page: 1,
-                per_page: data.length,
-                has_more: false,
-            };
-        }
-        catch (e) {
-            lastError = e;
-            if (attempt >= 3)
-                break;
-            await new Promise((r) => setTimeout(r, attempt * 500));
-        }
+    return deduplicateResults(items);
+};
+const originalParseMangaInfo = extension['parseMangaInfo'].bind(extension);
+extension['parseMangaInfo'] = (html, identifier) => {
+    const titleM = /<h1 class="entry-title"[^>]*>([^<]+)<\/h1>/.exec(html);
+    const title = titleM ? titleM[1].trim() : identifier;
+    const coverM = /<div class="thumb"[^>]*>[\s\S]*?<img[^>]*src="([^"]+)"[^>]*>/.exec(html);
+    const cover = coverM ? coverM[1] : '';
+    const chapters = [];
+    const matchAll = extension['matchAll'].bind(extension);
+    const chRe = /<li data-num="(\d+)">[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>[\s\S]*?<span class="chapternum">[\s\S]*?Chapter\s*(\d+)<\/span>[\s\S]*?<span class="chapterdate">([^<]+)<\/span>/g;
+    for (const cap of matchAll(chRe, html)) {
+        const number = parseInt(cap[1], 10) || 0, chapterUrl = cap[2], chapterNum = parseInt(cap[3], 10) || number, date = cap[4].trim();
+        const sm = /\/[^\/]+-chapter-(\d+)\/?/.exec(chapterUrl);
+        const slug = sm ? `chapter-${sm[1]}` : `chapter-${chapterNum}`;
+        chapters.push({ number, slug, title: `Chapter ${chapterNum}`, date, url: chapterUrl });
     }
-    throw lastError;
-}
-async function getPopular(userAgent, page = 1) {
-    let lastError;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-            const html = await fetchHtml(BASE_URL, userAgent);
-            const data = parseResultCards(html, 'bs');
-            return {
-                data,
-                total: data.length,
-                page: 1,
-                per_page: data.length,
-                has_more: false,
-            };
-        }
-        catch (e) {
-            lastError = e;
-            if (attempt >= 3)
-                break;
-            await new Promise((r) => setTimeout(r, attempt * 500));
-        }
+    chapters.sort((a, b) => a.number - b.number);
+    return { id: identifier, slug: identifier, title, alt_title: '', description: '', cover, author: '', artist: '', status: 'Unknown', type: 'Unknown', genres: [], chapters };
+};
+const originalParseChapterImages = extension['parseChapterImages'].bind(extension);
+extension['parseChapterImages'] = (html) => {
+    const images = [];
+    const matchAll = extension['matchAll'].bind(extension);
+    const imagesM = /"images"\s*:\s*\[([\s\S]*?)\]/.exec(html);
+    if (imagesM) {
+        const imgRe = /"([^"]+\.(?:jpg|jpeg|png|webp|gif))"/g;
+        for (const cap of matchAll(imgRe, imagesM[1]))
+            images.push(cap[1]);
     }
-    throw lastError;
-}
-async function getLatest(userAgent, page = 1) {
-    let lastError;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-            // Latest Comics are listed on the homepage (per site structure).
-            const html = await fetchHtml(BASE_URL, userAgent);
-            const data = parseResultCards(html, 'bs styletere ');
-            return {
-                data,
-                total: data.length,
-                page: 1,
-                per_page: data.length,
-                has_more: false,
-            };
-        }
-        catch (e) {
-            lastError = e;
-            if (attempt >= 3)
-                break;
-            await new Promise((r) => setTimeout(r, attempt * 500));
-        }
+    if (images.length === 0) {
+        const altRe = /https:\/\/en-thunderscans\.com\/wp-content\/uploads\/manga\/[^"]+\.(?:jpg|jpeg|png|webp|gif)/g;
+        for (const cap of matchAll(altRe, html))
+            images.push(cap[0]);
     }
-    throw lastError;
-}
-async function getFiltered(filter, userAgent, page = 1) {
-    let lastError;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-            const url = page <= 1
-                ? `${BASE_URL}/comics/?${filter}`
-                : `${BASE_URL}/comics/page/${page}/?${filter}`;
-            let html;
-            try {
-                html = await fetchHtml(url, userAgent);
-            }
-            catch (e) {
-                const msg = e instanceof Error ? e.message : String(e);
-                if (msg.includes('status: 404')) {
-                    // Unrecognized filter -> no results.
-                    return {
-                        data: [],
-                        total: 0,
-                        page,
-                        per_page: 12,
-                        has_more: false,
-                    };
-                }
-                throw e;
-            }
-            const data = parseResultCards(html, 'bs');
-            const has_more = data.length === 12;
-            return {
-                data,
-                total: data.length,
-                page,
-                per_page: 12,
-                has_more,
-            };
-        }
-        catch (e) {
-            lastError = e;
-            if (attempt >= 3)
-                break;
-            await new Promise((r) => setTimeout(r, attempt * 500));
-        }
-    }
-    throw lastError;
-}
-async function mangaInfo(identifier, userAgent) {
-    let lastError;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-            const html = await fetchHtml(`${BASE_URL}/comics/${identifier}/`, userAgent);
-            const titleM = /<h1 class="entry-title"[^>]*>([^<]+)<\/h1>/.exec(html);
-            const title = titleM ? titleM[1].trim() : identifier;
-            const coverM = /<div class="thumb"[^>]*>[\s\S]*?<img[^>]*src="([^"]+)"[^>]*>/.exec(html);
-            const cover = coverM ? coverM[1] : '';
-            const chapters = [];
-            const chRe = /<li data-num="(\d+)">[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>[\s\S]*?<span class="chapternum">[\s\S]*?Chapter\s*(\d+)<\/span>[\s\S]*?<span class="chapterdate">([^<]+)<\/span>/g;
-            for (const cap of matchAll(chRe, html)) {
-                const number = parseInt(cap[1], 10) || 0;
-                const chapterUrl = cap[2];
-                const chapterNum = parseInt(cap[3], 10) || number;
-                const date = cap[4].trim();
-                const sm = /\/[^\/]+-chapter-(\d+)\/?/.exec(chapterUrl);
-                const slug = sm ? `chapter-${sm[1]}` : `chapter-${chapterNum}`;
-                chapters.push({
-                    number,
-                    slug,
-                    title: `Chapter ${chapterNum}`,
-                    date,
-                    url: chapterUrl,
-                });
-            }
-            chapters.sort((a, b) => a.number - b.number);
-            return {
-                id: identifier,
-                slug: identifier,
-                title,
-                alt_title: '',
-                description: '',
-                cover,
-                author: '',
-                artist: '',
-                status: 'Unknown',
-                type: 'Unknown',
-                genres: [],
-                chapters,
-            };
-        }
-        catch (e) {
-            lastError = e;
-            if (attempt >= 3)
-                break;
-            await new Promise((r) => setTimeout(r, attempt * 500));
-        }
-    }
-    throw lastError;
-}
-async function getChapterImages(bookId, userAgent, chapter = 'chapter-1', page = 1, perPage = 5) {
-    let lastError;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-            // URL pattern: https://en-thunderscans.com/{slug}-{chapter}/
-            const url = `${BASE_URL}/${bookId}-${chapter}/`;
-            let html;
-            try {
-                html = await fetchHtml(url, userAgent);
-            }
-            catch (e) {
-                const msg = e instanceof Error ? e.message : String(e);
-                if (msg.includes('status: 404')) {
-                    // Chapter does not exist -> no images.
-                    return { images: [], total: 0, page, per_page: perPage, has_more: false };
-                }
-                throw e;
-            }
-            let images = [];
-            const imagesM = /"images"\s*:\s*\[([\s\S]*?)\]/.exec(html);
-            if (imagesM) {
-                const imgRe = /"([^"]+\.(?:jpg|jpeg|png|webp|gif))"/g;
-                for (const cap of matchAll(imgRe, imagesM[1])) {
-                    images.push(cap[1]);
-                }
-            }
-            if (images.length === 0) {
-                const altRe = /https:\/\/en-thunderscans\.com\/wp-content\/uploads\/manga\/[^"]+\.(?:jpg|jpeg|png|webp|gif)/g;
-                for (const cap of matchAll(altRe, html)) {
-                    images.push(cap[0]);
-                }
-            }
-            const total = images.length;
-            const start = (page - 1) * perPage;
-            const end = Math.min(start + perPage, total);
-            const paginated = start < total ? images.slice(start, end) : [];
-            return {
-                images: paginated,
-                total,
-                page,
-                per_page: perPage,
-                has_more: end < total,
-            };
-        }
-        catch (e) {
-            lastError = e;
-            if (attempt >= 3)
-                break;
-            await new Promise((r) => setTimeout(r, attempt * 500));
-        }
-    }
-    throw lastError;
-}
-// Register all functions with the client
-client.setSearch(search);
-client.setGetPopular(getPopular);
-client.setGetLatest(getLatest);
-client.setGetFiltered(getFiltered);
-client.setMangaInfo(mangaInfo);
-client.setChapterImages((bookId, ua, chapter, page, perPage) => getChapterImages(bookId, ua, chapter, page, perPage));
-// Extism plugin entry point
+    return images;
+};
+const client = extension.getClient();
+exports.client = client;
 async function handleCall(method, params) {
     return client.call(method, params);
 }
 exports.default = client;
-// Run as JSON-RPC server when executed directly
 if (require.main === module) {
-    client.runRpcServer().catch((err) => {
-        console.error('RPC server error:', err);
-        process.exit(1);
-    });
+    client.runRpcServer().catch((err) => { console.error('RPC server error:', err); process.exit(1); });
 }
