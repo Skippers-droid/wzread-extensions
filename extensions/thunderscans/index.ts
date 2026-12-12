@@ -128,11 +128,15 @@ extension['parseMangaInfo'] = (html: string, identifier: string): MangaInfo => {
   for (const cap of matchAll(chRe, html)) {
     const number = parseInt(cap[1], 10) || 0, chapterUrl = cap[2], chapterNum = parseInt(cap[3], 10) || number, date = cap[4].trim();
     const sm = /\/[^\/]+-chapter-(\d+)\/?/.exec(chapterUrl);
-    const slug = sm ? `chapter-${sm[1]}` : `chapter-${chapterNum}`;
+    const slug = sm ? `${sm[1]}` : `${chapterNum}`;
     chapters.push({ number, slug, title: `Chapter ${chapterNum}`, date, url: chapterUrl });
   }
   chapters.sort((a, b) => a.number - b.number);
-  return { id: identifier, slug: identifier, title, alt_title: '', description: '', cover, author: '', artist: '', status: 'Unknown', type: 'Unknown', genres: [], chapters };
+  const statusM = /<span class="status-dot ([^"]+)"><\/span>\s*<i>([^<]+)<\/i>/.exec(html) || /<h1>\s*Status\s*<\/h1>\s*<i>([^<]+)<\/i>/.exec(html);
+  const status = statusM ? (statusM[2] || statusM[1]).trim() : 'Unknown';
+  const typeM = /<h1>\s*Type\s*<\/h1>\s*<i>([^<]+)<\/i>/.exec(html);
+  const type = typeM ? typeM[1].trim() : 'Unknown';
+  return { id: identifier, slug: identifier, title, alt_title: '', description: '', cover, author: '', artist: '', status, type, genres: [], chapters };
 };
 
 const originalParseChapterImages = extension['parseChapterImages'].bind(extension);

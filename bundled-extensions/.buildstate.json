@@ -1,27 +1,27 @@
 {
   "kingofshojo": {
-    "sourceHash": "0e4aa27c60db090dfd67352307f0937cf70d8a6ea1de9be72a96e2d250109b4f",
-    "jsHash": "01cf6f96c4cb44363fc464c071dd8cdfc12cd345985539ffcb37a782040defb1",
-    "builtAt": "2026-12-01T11:33:38.628Z"
+    "sourceHash": "a3db1d8d14801bb6d99697677278e5b26c2982d230a87a40aca2d59af7e9f2a8",
+    "jsHash": "ed37e1d05dc5179dca062707297c2d01f3ba27ee974dacb201e8d203da012e4e",
+    "builtAt": "2026-12-12T09:25:09.196Z"
   },
   "qimanga": {
-    "sourceHash": "fe3bd0fd44bde6a99270f35b2c37c481f2b46df43813be2b5992f965203edfc2",
-    "jsHash": "cd5dcf94b24d5f55dd3b62d3088fc13b14fc5bc0a95bb11dc11b0fb0b3875908",
-    "builtAt": "2026-12-01T11:33:38.739Z"
+    "sourceHash": "5382d541a4a9d4e16b49ea62a9ec9b463b970725f0a6c32ff97c711afe57f5a2",
+    "jsHash": "23616abdb62f1a99301d56041204d9e7f5f8ae3d12fd7a906513ea1f52d67e00",
+    "builtAt": "2026-12-12T09:44:34.532Z"
   },
   "roliascan": {
-    "sourceHash": "d3d36d9a3630831993c4951665905818d0f4c28371c13d369c5d4d10bb8679d2",
-    "jsHash": "bd4b2f47790b7c638ef98facfa79f07c6991b8f6a2bd545a558a688b99ea4c8b",
-    "builtAt": "2026-12-01T11:33:38.848Z"
+    "sourceHash": "43795d5f985361ca832816f47db252e004a09996b0d190261d34b8213ba06d40",
+    "jsHash": "d97c68fc04c965de32350a61a0afabf820616bfd95a7d0ddfc3ff0446bd3cf19",
+    "builtAt": "2026-12-12T09:33:35.343Z"
   },
   "thunderscans": {
-    "sourceHash": "ee8107d1b10535c7040334e893cb8821b12612ad9915bc7dbf8ec2824732b7c3",
-    "jsHash": "dd8d553cf47dabc35eef5b631f5ddd702b37914bff7f73abdb7f2a1439267939",
-    "builtAt": "2026-12-01T11:33:38.921Z"
+    "sourceHash": "b6e1ebb863b5f2d700af5eea3d00a1bf6bf47f83d710a33691023a2c1e3f67f1",
+    "jsHash": "474ccf290cf2dabfc8b5085aca2ed9122575ccaca93cb0a459e5f2c39b27b118",
+    "builtAt": "2026-12-12T09:25:09.403Z"
   },
   "vortexscans": {
-    "sourceHash": "b6be6b4814f978e14ba758053e189be3ee9ab8096a425269a51f370634743052",
-    "jsHash": "24aa457dfd5ef6cc041d1dcf4113c5ded479d1105f3c6fb13575aa4979fde1dc",
-    "builtAt": "2026-12-01T11:42:45.495Z"
+    "sourceHash": "69cb2c0e0234e094d3dfc7d90045199055c63b047eebf045fbe58125f7e257e9",
+    "jsHash": "43673434dda2a00c7d716b46b50048e659c63a2d17a744d412e1dce199f615c1",
+    "builtAt": "2026-12-12T09:25:09.459Z"
   }
 }

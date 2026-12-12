@@ -1,6 +1,3 @@
-// roliascan/index.ts - TypeScript extension for WZREAD
-// Uses @extension-lib ExtensionClient
-
 import {
   ExtensionClient,
   ExtensionConfig,
@@ -14,8 +11,6 @@ import fetch from 'node-fetch';
 const BASE_URL = 'https://roliascan.com';
 const API_URL = 'https://roliascan.com/wp-json/manga/v1';
 const AUTH_URL = 'https://roliascan.com/auth';
-const TOKEN_T = '52e1c3e5cc3f1d07';
-const TOKEN_TS = '1787211165';
 
 function normalizePage(page: any): number {
   if (typeof page === 'string' && page.includes('Mozilla/')) {
@@ -58,9 +53,12 @@ async function fetchHtml(url: string, userAgent: string): Promise<string> {
 }
 
 function extractMangaIdFromHtml(html: string): string {
+  let m = html.match(/data-manga-id=["'](\d+)["']/);
+  if (m) return m[1];
+
   const re =
     /<meta[^>]*name=["']twitter:image["'][^>]*content=["']https:\/\/roliascan\.com\/content\/media\/manga-(\d+)-[^"']+["'][^>]*>/;
-  let m = html.match(re);
+  m = html.match(re);
   if (m) return m[1];
 
   const re2 =
@@ -68,11 +66,43 @@ function extractMangaIdFromHtml(html: string): string {
   m = html.match(re2);
   if (m) return m[1];
 
-  const re3 = /data-manga-id=["'](\d+)["']/;
-  m = html.match(re3);
-  if (m) return m[1];
-
   return '0';
+}
+
+function metaContent(html: string, key: string): string {
+  const patterns = [
+    new RegExp(`<meta[^>]*property=["']${key}["'][^>]*content=["']([^"']+)["']`),
+    new RegExp(`<meta[^>]*content=["']([^"']+)["'][^>]*property=["']${key}["']`),
+    new RegExp(`<meta[^>]*name=["']${key}["'][^>]*content=["']([^"']+)["']`),
+    new RegExp(`<meta[^>]*content=["']([^"']+)["'][^>]*name=["']${key}["']`),
+  ];
+  for (const re of patterns) {
+    const m = html.match(re);
+    if (m) return m[1].trim();
+  }
+  return '';
+}
+
+function jsonLdValue(html: string, field: string): string {
+  const m = html.match(new RegExp(`"${field}"\\s*:\\s*"([^"]+)"`));
+  return m ? m[1].trim() : '';
+}
+
+function relativeToIsoDate(value: string): string {
+  const text = String(value).trim();
+  const m = text.match(/(\d+)\s*(second|minute|hour|day|week|month|year)s?\s*ago/i);
+  if (!m) return text;
+  const n = parseInt(m[1], 10);
+  const unit = m[2].toLowerCase();
+  const now = new Date();
+  if (unit === 'day') now.setDate(now.getDate() - n);
+  else if (unit === 'week') now.setDate(now.getDate() - n * 7);
+  else if (unit === 'month') now.setMonth(now.getMonth() - n);
+  else if (unit === 'year') now.setFullYear(now.getFullYear() - n);
+  else if (unit === 'hour') now.setHours(now.getHours() - n);
+  else if (unit === 'minute') now.setMinutes(now.getMinutes() - n);
+  else now.setSeconds(now.getSeconds() - n);
+  return now.toISOString().slice(0, 10);
 }
 
 function extractMangaInfoFromHtml(
@@ -89,31 +119,50 @@ function extractMangaInfoFromHtml(
   );
   if (m2) altTitles = m2[1].trim();
 
-  let description = '';
-  const m3 = html.match(
-    /<div[^>]*id="description-content-tab"[^>]*>([\s\S]*?)<\/div>/,
-  );
-  if (m3) {
-    description = m3[1].replace(/<[^>]*>/g, '').trim();
+  let description =
+    metaContent(html, 'og:description') || metaContent(html, 'description');
+  if (!description) {
+    const m3 = html.match(
+      /<div[^>]*id="description-content-tab"[^>]*>([\s\S]*?)<\/div>/,
+    );
+    if (m3) {
+      description = m3[1].replace(/<[^>]*>/g, '').trim();
+    }
   }
 
-  let cover = '';
-  const m4 = html.match(
-    /<img[^>]*src="([^"]+)"[^>]*alt="[^"]*cover[^"]*"[^>]*>/,
-  );
-  if (m4) cover = m4[1];
+  let cover =
+    metaContent(html, 'og:image') || metaContent(html, 'twitter:image');
+  if (!cover) {
+    const m4 = html.match(
+      /<img[^>]*src="([^"]+)"[^>]*alt="[^"]*cover[^"]*"[^>]*>/,
+    );
+    if (m4) cover = m4[1];
+  }
 
   let author = '';
-  const m5 = html.match(
-    /<div[^>]*class="[^"]*text-neutral-200[^"]*"[^>]*>([^<]+)<\/div>/,
+  const authorLd = html.match(
+    /"author"\s*:\s*\{\s*"@type"\s*:\s*"Person"\s*,\s*"name"\s*:\s*"([^"]+)"/,
   );
-  if (m5) author = m5[1].trim();
+  if (authorLd) author = authorLd[1].trim();
+  if (!author) {
+    const m5 = html.match(
+      /<div[^>]*class="[^"]*text-neutral-200[^"]*"[^>]*>([^<]+)<\/div>/,
+    );
+    if (m5) author = m5[1].trim();
+  }
 
+  const ldType = jsonLdValue(html, 'genre');
   const typeMatch = html.match(/Manhwa|Manga|Manhua/);
-  const type = typeMatch ? typeMatch[0] : 'Unknown';
+  const type =
+    ldType === 'Manga' || ldType === 'Manhwa' || ldType === 'Manhua'
+      ? ldType
+      : typeMatch
+        ? typeMatch[0]
+        : 'Unknown';
 
+  const ldStatus = jsonLdValue(html, 'status');
   const statusMatch = html.match(/Ongoing|Completed|Hiatus|Cancelled/);
-  const status = statusMatch ? statusMatch[0] : 'Unknown';
+  const status = ldStatus || (statusMatch ? statusMatch[0] : 'Unknown');
 
   const genres: string[] = [];
   const genreRe =
@@ -155,9 +204,9 @@ function extractChaptersFromHtml(html: string): ChapterInfo[] {
     const id = idMatch ? (idMatch[1] || idMatch[2]) : '0';
     chapters.push({
       number: chapterNum,
-      slug: id,
+      slug: String(chapterNum),
       title: `Chapter ${chapterNum}`,
-      date,
+      date: relativeToIsoDate(date),
       url,
     });
   }
@@ -342,25 +391,25 @@ async function mangaInfo(
   let info = extractMangaInfoFromHtml(html, identifier);
 
   if (info.id !== '0') {
-    const chaptersUrl = `${AUTH_URL}/manga-chapters?manga_id=${info.id}&offset=0&limit=500&order=DESC&_t=${TOKEN_T}&_ts=${TOKEN_TS}`;
+    const chaptersUrl = `${AUTH_URL}/manga-chapters?manga_id=${info.id}&offset=0&limit=500&order=DESC`;
     try {
       const chaptersResponse: any = await fetchJson(chaptersUrl, userAgent);
       if (chaptersResponse.success) {
-        info.chapters = chaptersResponse.chapters.map((item: any) => {
-          const chapterNum = parseFloat(item.chapter) || 0;
-          const idMatch = item.url.match(/\/ch(\d+)-|\/ch(\d+)\//);
-          const id = idMatch ? (idMatch[1] || idMatch[2]) : '0';
-          return {
-            number: chapterNum,
-            slug: id,
-            title:
-              item.title !== 'N/A'
-                ? item.title
-                : `Chapter ${chapterNum}`,
-            date: item.date,
-            url: item.url,
-          };
-        });
+        info.chapters = chaptersResponse.chapters
+          .map((item: any) => {
+            const chapterNum = parseFloat(item.chapter) || 0;
+            return {
+              number: chapterNum,
+              slug: String(item.chapter).trim(),
+              title:
+                item.title && item.title !== 'N/A'
+                  ? item.title
+                  : `Chapter ${chapterNum}`,
+              date: relativeToIsoDate(item.date || ''),
+              url: item.url,
+            };
+          })
+          .sort((a: ChapterInfo, b: ChapterInfo) => a.number - b.number);
       }
     } catch (e) {
       info.chapters = extractChaptersFromHtml(html);
@@ -384,17 +433,21 @@ async function getChapterImages(
   const html = await fetchHtml(mangaUrl, userAgent);
   const mangaId = extractMangaIdFromHtml(html);
   
-  const chaptersUrl = `${AUTH_URL}/manga-chapters?manga_id=${mangaId}&offset=0&limit=500&order=DESC&_t=${TOKEN_T}&_ts=${TOKEN_TS}`;
+  const chaptersUrl = `${AUTH_URL}/manga-chapters?manga_id=${mangaId}&offset=0&limit=500&order=DESC`;
   const chaptersResponse: any = await fetchJson(chaptersUrl, userAgent);
-  
+
   let chapterId: string | null = null;
   if (chaptersResponse.success && chaptersResponse.chapters) {
-    const chapterData = chaptersResponse.chapters.find((item: any) => 
+    const chapterData = chaptersResponse.chapters.find((item: any) =>
       parseFloat(item.chapter) === parseFloat(chapterNum)
     );
     if (chapterData) {
-      const idMatch = chapterData.url.match(/\/ch(\d+)-|\/ch(\d+)\//);
-      chapterId = idMatch ? (idMatch[1] || idMatch[2]) : null;
+      if (chapterData.id) {
+        chapterId = String(chapterData.id);
+      } else {
+        const idMatch = chapterData.url.match(/\/ch(\d+)-|\/ch(\d+)\//);
+        chapterId = idMatch ? (idMatch[1] || idMatch[2]) : null;
+      }
     }
   }
   
@@ -420,7 +473,7 @@ async function getChapterImages(
   };
 }
 
-// Register all functions with the client
+
 client.setSearch(search);
 client.setGetPopular(getPopular);
 client.setGetLatest(getLatest);
@@ -428,7 +481,7 @@ client.setGetFiltered(getFiltered);
 client.setMangaInfo(mangaInfo);
 client.setChapterImages(getChapterImages);
 
-// Extism plugin entry point
+
 export async function handleCall(method: string, params: any[]): Promise<any> {
   return client.call(method, params);
 }
@@ -436,7 +489,7 @@ export async function handleCall(method: string, params: any[]): Promise<any> {
 export { client, config };
 export default client;
 
-// Run as JSON-RPC server when executed directly
+
 if (require.main === module) {
   client.runRpcServer().catch((err: any) => {
     console.error('RPC server error:', err);
@@ -444,7 +497,7 @@ if (require.main === module) {
   });
 }
 
-// Run as JSON-RPC server when executed directly
+
 if (require.main === module) {
   client.runRpcServer().catch((err: any) => {
     console.error('RPC server error:', err);

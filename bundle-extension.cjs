@@ -115,7 +115,40 @@ function compileExtensionLib(extLibDir) {
   const libJS = libResult.outputText +
     '\n// Expose extension-lib exports globally for bundled extensions\n' +
     'for (const _key of Object.keys(exports)) { globalThis[_key] = exports[_key]; }\n';
-  return libJS;
+
+  const mrPath = path.join(extLibDir, 'mangareader.ts');
+  let mrJS = '';
+  if (fs.existsSync(mrPath)) {
+    const mrSource = fs.readFileSync(mrPath, 'utf-8');
+    const { source: mrStripped } = stripInlineImports(mrSource, mrPath);
+    const mrResult = ts.transpileModule(mrStripped, {
+      compilerOptions: {
+        target: ts.ScriptTarget.ES2020,
+        module: ts.ModuleKind.CommonJS,
+        lib: ['ES2020', 'DOM'],
+        strict: true,
+        esModuleInterop: true,
+        skipLibCheck: true,
+        forceConsistentCasingInFileNames: true,
+        declaration: false,
+        sourceMap: false,
+      },
+      fileName: 'extension-lib/mangareader.ts',
+      reportDiagnostics: true,
+    });
+    if (mrResult.diagnostics && mrResult.diagnostics.length > 0) {
+      const errors = mrResult.diagnostics.map(d => {
+        const msg = ts.flattenDiagnosticMessageText(d.messageText, ' ');
+        return `extension-lib/mangareader.ts(${d.start},${d.length}): error TS${d.code}: ${msg}`;
+      }).join('\n');
+      throw new Error(`extension-lib/mangareader.ts compilation errors:\n${errors}`);
+    }
+    mrJS = '\n' + mrResult.outputText +
+      '\n// Expose mangareader exports globally for bundled extensions\n' +
+      'for (const _key of Object.keys(exports)) { globalThis[_key] = exports[_key]; }\n';
+  }
+
+  return libJS + mrJS;
 }
 
 function stripInlineImports(source, fileName) {
@@ -130,6 +163,8 @@ function stripInlineImports(source, fileName) {
         const val = spec.text;
         if (val === '@extension-lib' ||
             val === '../../extension-lib/index' ||
+            val === '../../extension-lib/mangareader' ||
+            val === './index' ||
             val === 'node-fetch') {
           strippedImports.add(val);
           return undefined; 
@@ -198,9 +233,16 @@ async function stageExtension(extDir, id, config, bundledJS) {
     fs.chmodSync(path.join(stagingDir, nameJS), 0o644);
   }
 
+  let hasNovels = false;
+  try {
+    const indexTsPath = path.join(extDir, 'index.ts');
+    if (fs.existsSync(indexTsPath)) hasNovels = /has_novels\s*:\s*true/.test(fs.readFileSync(indexTsPath, 'utf-8'));
+  } catch {}
+
   const metaData = {
     id, name: id, version: '1.0.0',
     bundled: true, bundledAt: new Date().toISOString(),
+    has_novels: hasNovels,
   };
 
   const candidates = [
@@ -265,6 +307,7 @@ function writeManifest(outputDir, extensions, config) {
       id: ext.id, name: ext.name, version: ext.version,
       description: ext.description,
       author: ext.author,
+      has_novels: ext.has_novels ?? false,
       ...(ext.cover ? { cover: ext.cover } : {}),
       ...(ext.icon ? { icon: ext.icon } : {}),
     })),
@@ -379,6 +422,7 @@ async function buildMode(config) {
   const manifestExts = results.map((ext) => ({
     id: ext.name, name: ext.metaData.name, version: ext.metaData.version,
     description: ext.metaData.description, author: ext.metaData.author,
+    has_novels: ext.metaData.has_novels ?? false,
     cover: ext.metaData.cover, icon: ext.metaData.icon,
   }));
   const manifestPath = writeManifest(outputDir, manifestExts, config);
@@ -421,6 +465,7 @@ async function assembleMode(config) {
   const manifestExts = results.map((ext) => ({
     id: ext.name, name: ext.metaData.name, version: ext.metaData.version,
     description: ext.metaData.description, author: ext.metaData.author,
+    has_novels: ext.metaData.has_novels ?? false,
     cover: ext.metaData.cover, icon: ext.metaData.icon,
   }));
   const manifestPath = writeManifest(outputDir, manifestExts, config);
@@ -466,6 +511,7 @@ async function downloadMode(config) {
     id: ext.name, name: ext.metaData.name, version: ext.metaData.version,
     description: ext.metaData.description, author: ext.metaData.author,
     cover: ext.coverUrl, icon: ext.iconUrl,
+    has_novels: ext.metaData.has_novels ?? false,
   }));
   const manifestPath = writeManifest(outputDir, manifestExts, config);
   console.log(`Manifest created: ${manifestPath}`);

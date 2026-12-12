@@ -3,8 +3,11 @@ import { ExtensionClient, ExtensionConfig } from '../../extension-lib/index';
 import { client, config } from '../../extensions/qimanga/index';
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
-const BOOK_ID = '1';
-const CHAPTER = 'chapter-1';
+
+
+
+const BOOK_ID = 'amplified-ten-thousandfold-all-my-skills-are-forbidden-spells';
+const CHAPTER = 'chapter-11';
 
 describe('Qimanga Extension', () => {
   describe('getChapterImages', () => {
@@ -12,7 +15,9 @@ describe('Qimanga Extension', () => {
       const result = await client.call('get_chapter_images', [BOOK_ID, CHAPTER, 1, 50]);
       expect(result).to.be.an('object');
       expect(result).to.have.property('images').that.is.an('array');
+      expect(result.images.length).to.be.greaterThan(0);
       expect(result).to.have.property('total').that.is.a('number');
+      expect(result.total).to.be.greaterThan(0);
       expect(result).to.have.property('page').that.equals(1);
       expect(result).to.have.property('per_page').that.equals(50);
       expect(result).to.have.property('has_more').that.is.a('boolean');
@@ -94,6 +99,10 @@ describe('Qimanga Extension', () => {
       expect(result).to.have.property('type');
       expect(result).to.have.property('genres').that.is.an('array');
       expect(result).to.have.property('chapters').that.is.an('array');
+      expect(result.chapters.length).to.be.greaterThan(0);
+      
+      
+      expect(result.chapters[0].slug).to.match(/^chapter-/);
     });
   });
 });

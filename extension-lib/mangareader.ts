@@ -45,6 +45,8 @@ export class MangaReaderExtension {
     this.client.setGetFiltered(this.getFiltered.bind(this));
     this.client.setMangaInfo(this.mangaInfo.bind(this));
     this.client.setChapterImages(this.getChapterImages.bind(this));
+    
+    this.client.setNovelInfo(this.mangaInfo.bind(this));
   }
 
   private async fetchHtml(url: string, userAgent: string): Promise<string> {
@@ -104,7 +106,7 @@ export class MangaReaderExtension {
     const chRe = /<li data-num="(\d+)">[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>[\s\S]*?<span class="chapternum">([^<]+)<\/span>[\s\S]*?<span class="chapterdate">([^<]+)<\/span>/g;
     for (const cap of this.matchAll(chRe, html)) {
       const number = parseInt(cap[1], 10) || 0, chapterUrl = cap[2], chapterTitle = cap[3].trim(), date = cap[4].trim();
-      const slug = chapterUrl.match(/\/([^\/]+-chapter-\d+)\/?/)?.[1] || `chapter-${number}`;
+      const slug = String(number);
       chapters.push({ number, slug, title: chapterTitle, date, url: chapterUrl });
     }
     chapters.sort((a, b) => a.number - b.number);
@@ -174,7 +176,7 @@ export class MangaReaderExtension {
     return this.parseMangaInfo(html, identifier);
   }
 
-  async getChapterImages(bookId: string, userAgent: string, chapter = 'chapter-1', page = 1, perPage = 5) {
+  async getChapterImages(bookId: string, userAgent: string, chapter = '1', page = 1, perPage = 5) {
     const chapterNum = chapter.replace('chapter-', '');
     const url = this.config.chapterUrl ? this.config.chapterUrl(bookId, chapterNum) : `${this.config.baseUrl}/${bookId}-chapter-${chapterNum}/`;
     try {

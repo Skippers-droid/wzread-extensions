@@ -6,6 +6,8 @@ export interface ExtensionConfig {
   author: string;
   cover?: string;
   icon?: string;
+   
+  has_novels?: boolean;
 }
 
 export interface SearchResult {
@@ -15,6 +17,8 @@ export interface SearchResult {
   cover: string;
   status: string;
   type: string;
+   
+  kind?: string;
 }
 
 export interface ChapterInfo {
@@ -48,9 +52,28 @@ export interface ChapterImages {
   has_more: boolean;
 }
 
+ 
+
+
+
+export type NovelInfo = MangaInfo;
+
+export interface NovelChapterContent {
+  slug: string;
+  number: number;
+  title: string;
+   
+  paragraphs: string[];
+   
+  text: string;
+   
+  is_locked: boolean;
+}
+
 export type SeriesFunc = (
   query: string,
   userAgent: string,
+  isNovel?: boolean,
 ) => Promise<{
   data: SearchResult[];
   total: number;
@@ -62,6 +85,7 @@ export type SeriesFunc = (
 export type PaginatedFunc = (
   userAgent: string,
   page?: number,
+  isNovel?: boolean,
 ) => Promise<{
   data: SearchResult[];
   total: number;
@@ -75,6 +99,17 @@ export type GetSeriesFunc = (
   userAgent: string,
 ) => Promise<MangaInfo>;
 
+export type NovelInfoFunc = (
+  identifier: string,
+  userAgent: string,
+) => Promise<NovelInfo>;
+
+export type NovelChapterFunc = (
+  bookId: string,
+  userAgent: string,
+  chapter: string,
+) => Promise<NovelChapterContent>;
+
 export type ChapterImagesFunc = (
   chapterId: string,
   userAgent: string,
@@ -87,6 +122,7 @@ export type GetFilteredFunc = (
   filter: string,
   userAgent: string,
   page?: number,
+  isNovel?: boolean,
 ) => Promise<{
   data: SearchResult[];
   total: number;
@@ -98,6 +134,7 @@ export type GetFilteredFunc = (
 export type GetPaginationFunc = (
   userAgent: string,
   page?: number,
+  isNovel?: boolean,
 ) => Promise<{
   data: SearchResult[];
   total: number;
@@ -114,6 +151,8 @@ export interface ExtensionFunctions {
   getPagination?: GetPaginationFunc;
   mangaInfo?: GetSeriesFunc;
   chapterImages?: ChapterImagesFunc;
+  novelInfo?: NovelInfoFunc;
+  novelChapter?: NovelChapterFunc;
 }
 
 export class ExtensionClient {
@@ -132,6 +171,7 @@ export class ExtensionClient {
   getDescription(): string { return this.config.description; }
   getAuthor(): string { return this.config.author; }
   getCover(): string { return this.config.cover ?? ''; }
+  getHasNovels(): boolean { return this.config.has_novels ?? false; }
   getUserAgent(): string { return this.userAgent; }
   setUserAgent(ua: string): void { this.userAgent = ua; }
 
@@ -142,6 +182,8 @@ export class ExtensionClient {
   setGetPagination(fn: GetPaginationFunc): void { this.functions.getPagination = fn; }
   setMangaInfo(fn: GetSeriesFunc): void { this.functions.mangaInfo = fn; }
   setChapterImages(fn: ChapterImagesFunc): void { this.functions.chapterImages = fn; }
+  setNovelInfo(fn: NovelInfoFunc): void { this.functions.novelInfo = fn; }
+  setNovelChapter(fn: NovelChapterFunc): void { this.functions.novelChapter = fn; }
 
   private normalizePageParam(params: any[]): number {
     if (params.length >= 2 && typeof params[0] === 'string' && params[0].includes('Mozilla/')) {
@@ -150,17 +192,40 @@ export class ExtensionClient {
     return typeof params[0] === 'number' ? params[0] : 1;
   }
 
+  
+  
+  
+  
+  
+  private normalizeIsNovelParam(params: any[]): boolean {
+    for (const param of params) {
+      if (param === true) return true;
+      if (typeof param !== 'string') continue;
+      const value = param.trim().toLowerCase();
+      if (value === 'novel' || value === 'novels') return true;
+    }
+    return false;
+  }
+
   async call(method: string, params: any[]): Promise<any> {
     const ua = this.userAgent;
     switch (method) {
-      case 'search': return await this.functions.search?.(params[0] || '', ua);
-      case 'getPopular': return await this.functions.getPopular?.(ua, this.normalizePageParam(params));
-      case 'getLatest': return await this.functions.getLatest?.(ua, this.normalizePageParam(params));
-      case 'getFiltered': return await this.functions.getFiltered?.(params[0] || '', ua, params[2] ?? params[1] ?? 1);
-      case 'getPagination': return await this.functions.getPagination?.(ua, this.normalizePageParam(params));
+      case 'search': return await this.functions.search?.(params[0] || '', ua, this.normalizeIsNovelParam(params.slice(1)));
+      case 'getPopular': return await this.functions.getPopular?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
+      case 'getLatest': return await this.functions.getLatest?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
+      case 'getFiltered': return await this.functions.getFiltered?.(params[0] || '', ua, params[2] ?? params[1] ?? 1, this.normalizeIsNovelParam(params));
+      case 'getPagination': return await this.functions.getPagination?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
       case 'manga_info': return await this.functions.mangaInfo?.(params[0] || '', ua);
+      
+      
+      
+      case 'novel_info': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua);
+      case 'novelInfo': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua);
+      case 'get_novel_chapter':
+      case 'novel_chapter':
+      case 'novelChapter': return await this.functions.novelChapter?.(params[0] || '', ua, params[1] || '');
       case 'get_chapter_images': return await this.functions.chapterImages?.(params[0] || '', ua, params[1] || '', params[2] || 1, params[3] || 5);
-      case 'extension_info': return { id: this.config.id, name: this.config.name, version: this.config.version, description: this.config.description, author: this.config.author, cover: this.config.cover, icon: this.config.icon };
+      case 'extension_info': return { id: this.config.id, name: this.config.name, version: this.config.version, description: this.config.description, author: this.config.author, cover: this.config.cover, icon: this.config.icon, has_novels: this.config.has_novels ?? false };
       default: throw new Error(`Unknown method: ${method}`);
     }
   }
@@ -229,7 +294,7 @@ export function createMangaReaderExtension(config: MangaReaderConfig, extConfig:
     return res.text();
   }
 
-  const parseCard = config.parseCard || defaultParseCard(config.cardClass);
+  const parseCard = (html: string): SearchResult[] => (config.parseCard || defaultParseCard(config.cardClass))(html, config.cardClass);
   const parseMangaInfo = config.parseMangaInfo || defaultParseMangaInfo(config);
   const parseChapterImages = config.parseChapterImages || defaultParseChapterImages(config);
   const parseChapters = config.parseChapters || defaultParseChapters(config);
@@ -264,7 +329,7 @@ export function createMangaReaderExtension(config: MangaReaderConfig, extConfig:
       const chRe = /<li data-num="(\d+)">[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>[\s\S]*?<span class="chapternum">([^<]+)<\/span>[\s\S]*?<span class="chapterdate">([^<]+)<\/span>/g;
       for (const cap of matchAll(chRe, html)) {
         const number = parseInt(cap[1], 10) || 0, chapterUrl = cap[2], chapterTitle = cap[3].trim(), date = cap[4].trim();
-        const slug = chapterUrl.match(/\/([^\/]+-chapter-\d+)\/?/)?.[1] || `chapter-${number}`;
+        const slug = String(number);
         chapters.push({ number, slug, title: chapterTitle, date, url: chapterUrl });
       }
       chapters.sort((a, b) => a.number - b.number);
@@ -297,7 +362,7 @@ export function createMangaReaderExtension(config: MangaReaderConfig, extConfig:
       const chRe = /<li data-num="(\d+)">[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>[\s\S]*?<span class="chapternum">([^<]+)<\/span>[\s\S]*?<span class="chapterdate">([^<]+)<\/span>/g;
       for (const cap of matchAll(chRe, html)) {
         const number = parseInt(cap[1], 10) || 0, chapterUrl = cap[2], chapterTitle = cap[3].trim(), date = cap[4].trim();
-        const slug = chapterUrl.match(/\/([^\/]+-chapter-\d+)\/?/)?.[1] || `chapter-${number}`;
+        const slug = String(number);
         chapters.push({ number, slug, title: chapterTitle, date, url: chapterUrl });
       }
       chapters.sort((a, b) => a.number - b.number);
@@ -351,7 +416,7 @@ export function createMangaReaderExtension(config: MangaReaderConfig, extConfig:
     return parseMangaInfo(html, identifier);
   }
 
-  async function getChapterImages(bookId: string, userAgent: string, chapter = 'chapter-1', page = 1, perPage = 5) {
+  async function getChapterImages(bookId: string, userAgent: string, chapter = '1', page = 1, perPage = 5) {
     const chapterNum = chapter.replace('chapter-', '');
     const url = config.chapterUrl ? config.chapterUrl(bookId, chapterNum) : `${BASE_URL}/${bookId}-chapter-${chapterNum}/`;
     try {
@@ -375,6 +440,8 @@ export function createMangaReaderExtension(config: MangaReaderConfig, extConfig:
   client.setGetFiltered(getFiltered);
   client.setMangaInfo(mangaInfo);
   client.setChapterImages(getChapterImages);
+  
+  client.setNovelInfo(mangaInfo);
 
   return client;
 }
