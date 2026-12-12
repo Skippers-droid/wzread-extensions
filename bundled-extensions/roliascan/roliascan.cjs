@@ -17,6 +17,7 @@ class ExtensionClient {
     getDescription() { return this.config.description; }
     getAuthor() { return this.config.author; }
     getCover() { return this.config.cover ?? ''; }
+    getHasNovels() { return this.config.has_novels ?? false; }
     getUserAgent() { return this.userAgent; }
     setUserAgent(ua) { this.userAgent = ua; }
     setSearch(fn) { this.functions.search = fn; }
@@ -26,23 +27,42 @@ class ExtensionClient {
     setGetPagination(fn) { this.functions.getPagination = fn; }
     setMangaInfo(fn) { this.functions.mangaInfo = fn; }
     setChapterImages(fn) { this.functions.chapterImages = fn; }
+    setNovelInfo(fn) { this.functions.novelInfo = fn; }
+    setNovelChapter(fn) { this.functions.novelChapter = fn; }
     normalizePageParam(params) {
         if (params.length >= 2 && typeof params[0] === 'string' && params[0].includes('Mozilla/')) {
             return typeof params[1] === 'number' ? params[1] : 1;
         }
         return typeof params[0] === 'number' ? params[0] : 1;
     }
+    normalizeIsNovelParam(params) {
+        for (const param of params) {
+            if (param === true)
+                return true;
+            if (typeof param !== 'string')
+                continue;
+            const value = param.trim().toLowerCase();
+            if (value === 'novel' || value === 'novels')
+                return true;
+        }
+        return false;
+    }
     async call(method, params) {
         const ua = this.userAgent;
         switch (method) {
-            case 'search': return await this.functions.search?.(params[0] || '', ua);
-            case 'getPopular': return await this.functions.getPopular?.(ua, this.normalizePageParam(params));
-            case 'getLatest': return await this.functions.getLatest?.(ua, this.normalizePageParam(params));
-            case 'getFiltered': return await this.functions.getFiltered?.(params[0] || '', ua, params[2] ?? params[1] ?? 1);
-            case 'getPagination': return await this.functions.getPagination?.(ua, this.normalizePageParam(params));
+            case 'search': return await this.functions.search?.(params[0] || '', ua, this.normalizeIsNovelParam(params.slice(1)));
+            case 'getPopular': return await this.functions.getPopular?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
+            case 'getLatest': return await this.functions.getLatest?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
+            case 'getFiltered': return await this.functions.getFiltered?.(params[0] || '', ua, params[2] ?? params[1] ?? 1, this.normalizeIsNovelParam(params));
+            case 'getPagination': return await this.functions.getPagination?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
             case 'manga_info': return await this.functions.mangaInfo?.(params[0] || '', ua);
+            case 'novel_info': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua);
+            case 'novelInfo': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua);
+            case 'get_novel_chapter':
+            case 'novel_chapter':
+            case 'novelChapter': return await this.functions.novelChapter?.(params[0] || '', ua, params[1] || '');
             case 'get_chapter_images': return await this.functions.chapterImages?.(params[0] || '', ua, params[1] || '', params[2] || 1, params[3] || 5);
-            case 'extension_info': return { id: this.config.id, name: this.config.name, version: this.config.version, description: this.config.description, author: this.config.author, cover: this.config.cover, icon: this.config.icon };
+            case 'extension_info': return { id: this.config.id, name: this.config.name, version: this.config.version, description: this.config.description, author: this.config.author, cover: this.config.cover, icon: this.config.icon, has_novels: this.config.has_novels ?? false };
             default: throw new Error(`Unknown method: ${method}`);
         }
     }
@@ -91,7 +111,7 @@ function createMangaReaderExtension(config, extConfig, defaultUA) {
             throw new Error(`HTTP error! status: ${res.status}`);
         return res.text();
     }
-    const parseCard = config.parseCard || defaultParseCard(config.cardClass);
+    const parseCard = (html) => (config.parseCard || defaultParseCard(config.cardClass))(html, config.cardClass);
     const parseMangaInfo = config.parseMangaInfo || defaultParseMangaInfo(config);
     const parseChapterImages = config.parseChapterImages || defaultParseChapterImages(config);
     const parseChapters = config.parseChapters || defaultParseChapters(config);
@@ -233,6 +253,7 @@ function createMangaReaderExtension(config, extConfig, defaultUA) {
     client.setGetFiltered(getFiltered);
     client.setMangaInfo(mangaInfo);
     client.setChapterImages(getChapterImages);
+    client.setNovelInfo(mangaInfo);
     return client;
 }
 
@@ -258,6 +279,7 @@ class MangaReaderExtension {
         this.client.setGetFiltered(this.getFiltered.bind(this));
         this.client.setMangaInfo(this.mangaInfo.bind(this));
         this.client.setChapterImages(this.getChapterImages.bind(this));
+        this.client.setNovelInfo(this.mangaInfo.bind(this));
     }
     async fetchHtml(url, userAgent) {
         const ua = userAgent || this.defaultUA;
@@ -787,26 +809,22 @@ async function getChapterImages(bookId, userAgent, chapter, page = 1, perPage = 
         has_more: end < total,
     };
 }
-// Register all functions with the client
 client.setSearch(search);
 client.setGetPopular(getPopular);
 client.setGetLatest(getLatest);
 client.setGetFiltered(getFiltered);
 client.setMangaInfo(mangaInfo);
 client.setChapterImages(getChapterImages);
-// Extism plugin entry point
 async function handleCall(method, params) {
     return client.call(method, params);
 }
 exports.default = client;
-// Run as JSON-RPC server when executed directly
 if (require.main === module) {
     client.runRpcServer().catch((err) => {
         console.error('RPC server error:', err);
         process.exit(1);
     });
 }
-// Run as JSON-RPC server when executed directly
 if (require.main === module) {
     client.runRpcServer().catch((err) => {
         console.error('RPC server error:', err);
