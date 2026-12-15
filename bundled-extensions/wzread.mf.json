@@ -45,7 +45,8 @@
       "id": "webtoon",
       "name": "webtoon",
       "version": "1.0.0",
-      "has_novels": false
+      "has_novels": false,
+      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/webtoon/icon.png"
     }
   ]
 }

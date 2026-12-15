@@ -228,18 +228,18 @@ async function main() {
     {
       name: 'manga_info',
       buildParams: async () => [
-        await promptText('Book ID', ''),
+        await promptText('ID', ''),
         await promptBool('Is novel (is_novel)', false),
       ],
     },
     {
       name: 'novel_info',
-      buildParams: async () => [await promptText('Book ID', '')],
+      buildParams: async () => [await promptText('ID', '')],
     },
     {
       name: 'get_chapter_images',
       buildParams: async () => [
-        await promptText('Book ID', ''),
+        await promptText('ID', ''),
         await promptText('Chapter', '1'),
         await promptNumber('Page', 1),
         await promptNumber('Per page', 50),
@@ -248,7 +248,7 @@ async function main() {
     {
       name: 'get_novel_chapter',
       buildParams: async () => [
-        await promptText('Book ID', ''),
+        await promptText('ID', ''),
         await promptText('Chapter', '1'),
       ],
     },

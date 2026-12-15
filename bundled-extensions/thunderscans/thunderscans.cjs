@@ -228,9 +228,9 @@ function createMangaReaderExtension(config, extConfig, defaultUA) {
         const html = await fetchHtml(url, userAgent);
         return parseMangaInfo(html, identifier);
     }
-    async function getChapterImages(bookId, userAgent, chapter = '1', page = 1, perPage = 5) {
+    async function getChapterImages(id, userAgent, chapter = '1', page = 1, perPage = 5) {
         const chapterNum = chapter.replace('chapter-', '');
-        const url = config.chapterUrl ? config.chapterUrl(bookId, chapterNum) : `${BASE_URL}/${bookId}-chapter-${chapterNum}/`;
+        const url = config.chapterUrl ? config.chapterUrl(id, chapterNum) : `${BASE_URL}/${id}-chapter-${chapterNum}/`;
         try {
             const html = await fetchHtml(url, userAgent);
             const allImages = parseChapterImages(html);
@@ -400,9 +400,9 @@ class MangaReaderExtension {
         const html = await this.fetchHtml(url, userAgent);
         return this.parseMangaInfo(html, identifier);
     }
-    async getChapterImages(bookId, userAgent, chapter = '1', page = 1, perPage = 5) {
+    async getChapterImages(id, userAgent, chapter = '1', page = 1, perPage = 5) {
         const chapterNum = chapter.replace('chapter-', '');
-        const url = this.config.chapterUrl ? this.config.chapterUrl(bookId, chapterNum) : `${this.config.baseUrl}/${bookId}-chapter-${chapterNum}/`;
+        const url = this.config.chapterUrl ? this.config.chapterUrl(id, chapterNum) : `${this.config.baseUrl}/${id}-chapter-${chapterNum}/`;
         try {
             const html = await this.fetchHtml(url, userAgent);
             const allImages = this.parseChapterImages(html);
@@ -455,7 +455,7 @@ const mangaReaderConfig = {
     paginationBaseUrl: `${BASE_URL}/page/1/`,
     searchUrl: (query) => `${BASE_URL}/?s=${encodeURIComponent(query)}`,
     mangaUrl: (id) => `${BASE_URL}/comics/${id}/`,
-    chapterUrl: (bookId, chapter) => `${BASE_URL}/${bookId}-chapter-${chapter}/`,
+    chapterUrl: (id, chapter) => `${BASE_URL}/${id}-chapter-${chapter}/`,
 };
 class ThunderScansExtension extends MangaReaderExtension {
     constructor() {

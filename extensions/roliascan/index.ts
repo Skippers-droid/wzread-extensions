@@ -422,14 +422,14 @@ async function mangaInfo(
 }
 
 async function getChapterImages(
-  bookId: string,
+  id: string,
   userAgent: string,
   chapter: string,
   page = 1,
   perPage = 5,
 ): Promise<ChapterImages> {
   const chapterNum = chapter.replace('chapter-', '');
-  const mangaUrl = `${BASE_URL}/manga/${bookId}/`;
+  const mangaUrl = `${BASE_URL}/manga/${id}/`;
   const html = await fetchHtml(mangaUrl, userAgent);
   const mangaId = extractMangaIdFromHtml(html);
   

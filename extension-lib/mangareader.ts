@@ -21,7 +21,7 @@ export interface MangaReaderConfig {
   paginationBaseUrl?: string;
   searchUrl?: (query: string) => string;
   mangaUrl?: (id: string) => string;
-  chapterUrl?: (bookId: string, chapter: string) => string;
+  chapterUrl?: (id: string, chapter: string) => string;
   userAgent?: string;
 }
 
@@ -176,9 +176,9 @@ export class MangaReaderExtension {
     return this.parseMangaInfo(html, identifier);
   }
 
-  async getChapterImages(bookId: string, userAgent: string, chapter = '1', page = 1, perPage = 5) {
+  async getChapterImages(id: string, userAgent: string, chapter = '1', page = 1, perPage = 5) {
     const chapterNum = chapter.replace('chapter-', '');
-    const url = this.config.chapterUrl ? this.config.chapterUrl(bookId, chapterNum) : `${this.config.baseUrl}/${bookId}-chapter-${chapterNum}/`;
+    const url = this.config.chapterUrl ? this.config.chapterUrl(id, chapterNum) : `${this.config.baseUrl}/${id}-chapter-${chapterNum}/`;
     try {
       const html = await this.fetchHtml(url, userAgent);
       const allImages = this.parseChapterImages(html);

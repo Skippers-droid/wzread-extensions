@@ -3,7 +3,7 @@ import { ExtensionClient, ExtensionConfig } from '../../extension-lib/index';
 import { client, config } from '../../extensions/asurascans/index';
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
-const BOOK_ID = 'reincarnation-of-the-suicidal-battle-god';
+const ID = 'reincarnation-of-the-suicidal-battle-god';
 const CHAPTER = '105';
 const NOVEL_ID = 'novel__the-regressor-and-the-blind-saint';
 const NOVEL_CHAPTER = '182';
@@ -20,7 +20,7 @@ describe('Asura Scans Extension', () => {
 
   describe('getChapterImages', () => {
     it('should return chapter images', async () => {
-      const result = await client.call('get_chapter_images', [BOOK_ID, CHAPTER, 1, 50]);
+      const result = await client.call('get_chapter_images', [ID, CHAPTER, 1, 50]);
       expect(result).to.be.an('object');
       expect(result).to.have.property('images').that.is.an('array');
       expect(result.images.length).to.be.greaterThan(0);
@@ -32,7 +32,7 @@ describe('Asura Scans Extension', () => {
     });
 
     it('should return empty images array when no images found', async () => {
-      const result = await client.call('get_chapter_images', [BOOK_ID, 'nonexistent-chapter', 1, 50]);
+      const result = await client.call('get_chapter_images', [ID, 'nonexistent-chapter', 1, 50]);
       expect(result).to.be.an('object');
       expect(result.images).to.be.an('array');
       expect(result.images.length).to.equal(0);
@@ -132,10 +132,10 @@ describe('Asura Scans Extension', () => {
 
   describe('mangaInfo', () => {
     it('should return manga info', async () => {
-      const result = await client.call('manga_info', [BOOK_ID, USER_AGENT]);
+      const result = await client.call('manga_info', [ID, USER_AGENT]);
       expect(result).to.be.an('object');
-      expect(result).to.have.property('id').that.equals(BOOK_ID);
-      expect(result).to.have.property('slug').that.equals(BOOK_ID);
+      expect(result).to.have.property('id').that.equals(ID);
+      expect(result).to.have.property('slug').that.equals(ID);
       expect(result).to.have.property('title');
       expect(result).to.have.property('author');
       expect(result).to.have.property('status');
@@ -171,8 +171,6 @@ describe('Asura Scans Extension', () => {
       const result = await client.call('get_novel_chapter', [NOVEL_ID, NOVEL_CHAPTER]);
       expect(result).to.be.an('object');
       expect(result).to.have.property('number').that.equals(182);
-      expect(result).to.have.property('paragraphs').that.is.an('array');
-      expect(result.paragraphs.length).to.be.greaterThan(0);
       expect(result).to.have.property('text').that.is.a('string');
       expect(result.text.length).to.be.greaterThan(0);
       expect(result).to.have.property('is_locked').that.equals(false);

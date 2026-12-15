@@ -68,7 +68,7 @@ const mangaReaderConfig = {
   paginationBaseUrl: `${API_URL}/api/posts`,
   searchUrl: (query: string) => `${API_URL}/api/posts?searchTerm=${encodeURIComponent(query)}&isNovel=false`,
   mangaUrl: (id: string) => `https://vortexscans.org/series/${id}`,
-  chapterUrl: (bookId: string, chapter: string) => `https://vortexscans.org/series/${bookId}/${chapter}`,
+  chapterUrl: (id: string, chapter: string) => `https://vortexscans.org/series/${id}/${chapter}`,
   userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
 };
 
@@ -232,9 +232,9 @@ class VortexScansExtension extends MangaReaderExtension {
     };
   }
 
-  async getChapterImages(bookId: string, userAgent: string, chapter = 'chapter-1', page = 1, perPage = 5) {
+  async getChapterImages(id: string, userAgent: string, chapter = 'chapter-1', page = 1, perPage = 5) {
     const chapterNum = chapter.replace('chapter-', '');
-    const url = this.config.chapterUrl(bookId, chapterNum);
+    const url = this.config.chapterUrl(id, chapterNum);
     try {
       const html = await this.fetchHtml(url, userAgent);
       const images: string[] = [];

@@ -55,9 +55,9 @@ class ExtensionClient {
             case 'getLatest': return await this.functions.getLatest?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
             case 'getFiltered': return await this.functions.getFiltered?.(params[0] || '', ua, params[2] ?? params[1] ?? 1, this.normalizeIsNovelParam(params));
             case 'getPagination': return await this.functions.getPagination?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
-            case 'manga_info': return await this.functions.mangaInfo?.(params[0] || '', ua);
-            case 'novel_info': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua);
-            case 'novelInfo': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua);
+            case 'manga_info': return await this.functions.mangaInfo?.(params[0] || '', ua, this.normalizeIsNovelParam(params.slice(1)));
+            case 'novel_info': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua, true);
+            case 'novelInfo': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua, true);
             case 'get_novel_chapter':
             case 'novel_chapter':
             case 'novelChapter': return await this.functions.novelChapter?.(params[0] || '', ua, params[1] || '');
@@ -228,9 +228,9 @@ function createMangaReaderExtension(config, extConfig, defaultUA) {
         const html = await fetchHtml(url, userAgent);
         return parseMangaInfo(html, identifier);
     }
-    async function getChapterImages(bookId, userAgent, chapter = '1', page = 1, perPage = 5) {
+    async function getChapterImages(id, userAgent, chapter = '1', page = 1, perPage = 5) {
         const chapterNum = chapter.replace('chapter-', '');
-        const url = config.chapterUrl ? config.chapterUrl(bookId, chapterNum) : `${BASE_URL}/${bookId}-chapter-${chapterNum}/`;
+        const url = config.chapterUrl ? config.chapterUrl(id, chapterNum) : `${BASE_URL}/${id}-chapter-${chapterNum}/`;
         try {
             const html = await fetchHtml(url, userAgent);
             const allImages = parseChapterImages(html);
@@ -400,9 +400,9 @@ class MangaReaderExtension {
         const html = await this.fetchHtml(url, userAgent);
         return this.parseMangaInfo(html, identifier);
     }
-    async getChapterImages(bookId, userAgent, chapter = '1', page = 1, perPage = 5) {
+    async getChapterImages(id, userAgent, chapter = '1', page = 1, perPage = 5) {
         const chapterNum = chapter.replace('chapter-', '');
-        const url = this.config.chapterUrl ? this.config.chapterUrl(bookId, chapterNum) : `${this.config.baseUrl}/${bookId}-chapter-${chapterNum}/`;
+        const url = this.config.chapterUrl ? this.config.chapterUrl(id, chapterNum) : `${this.config.baseUrl}/${id}-chapter-${chapterNum}/`;
         try {
             const html = await this.fetchHtml(url, userAgent);
             const allImages = this.parseChapterImages(html);
@@ -771,9 +771,9 @@ async function mangaInfo(identifier, userAgent) {
     }
     return info;
 }
-async function getChapterImages(bookId, userAgent, chapter, page = 1, perPage = 5) {
+async function getChapterImages(id, userAgent, chapter, page = 1, perPage = 5) {
     const chapterNum = chapter.replace('chapter-', '');
-    const mangaUrl = `${BASE_URL}/manga/${bookId}/`;
+    const mangaUrl = `${BASE_URL}/manga/${id}/`;
     const html = await fetchHtml(mangaUrl, userAgent);
     const mangaId = extractMangaIdFromHtml(html);
     const chaptersUrl = `${AUTH_URL}/manga-chapters?manga_id=${mangaId}&offset=0&limit=500&order=DESC`;

@@ -275,13 +275,13 @@ async function mangaInfo(
 }
 
 async function getChapterImages(
-  bookId: string,
+  id: string,
   userAgent: string,
   chapter: string,
   page = 1,
   perPage = 5,
 ): Promise<ChapterImages> {
-  const slug = String(bookId).trim();
+  const slug = String(id).trim();
   const chapterSlug = normalizeChapterSlug(chapter);
   const currentPage = normalizePage(page);
   const currentPerPage = normalizePerPage(perPage);

@@ -650,13 +650,13 @@ async function mangaInfo(identifier: string, userAgent: string): Promise<MangaIn
 }
 
 async function getChapterImages(
-  bookId: string,
+  id: string,
   userAgent: string,
   chapter: string,
   page = 1,
   perPage = 5,
 ): Promise<ChapterImages> {
-  const parts = parseSeriesId(bookId);
+  const parts = parseSeriesId(id);
   const currentPage = normalizePage(page);
   const currentPerPage = normalizePerPage(perPage);
   const empty: ChapterImages = {

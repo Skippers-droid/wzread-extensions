@@ -832,13 +832,13 @@ function parseChapterReaderImages(html: string): string[] {
 }
 
 async function getChapterImages(
-  bookId: string,
+  id: string,
   userAgent: string,
   chapter: string,
   page = 1,
   perPage = 5,
 ): Promise<ChapterImages> {
-  const parts = parseSeriesId(bookId);
+  const parts = parseSeriesId(id);
   const currentPage = normalizePage(page);
   const currentPerPage = normalizePerPage(perPage);
   const empty: ChapterImages = {
@@ -902,18 +902,17 @@ function paragraphsFromChunks(chunks: any): string[] {
 }
 
 async function getNovelChapter(
-  bookId: string,
+  id: string,
   userAgent: string,
   chapter: string,
 ): Promise<NovelChapterContent> {
-  const parts = parseSeriesId(bookId);
+  const parts = parseSeriesId(id);
   const segment = normalizeChapterSegment(chapter);
   const number = chapterNumberOf(segment);
   const empty: NovelChapterContent = {
     slug: segment ? String(number || segment) : '',
     number,
     title: segment ? `Chapter ${segment}` : '',
-    paragraphs: [],
     text: '',
     is_locked: false,
   };
@@ -933,7 +932,7 @@ async function getNovelChapter(
     stripTags(String(props?.chapterTitle || '')) || `Chapter ${number || segment}`;
 
   if (isLocked) {
-    return { slug: String(number || segment), number, title, paragraphs: [], text: '', is_locked: true };
+    return { slug: String(number || segment), number, title, text: '', is_locked: true };
   }
 
   let paragraphs = paragraphsFromChunks(props?.paragraphs);
@@ -949,7 +948,6 @@ async function getNovelChapter(
     slug: String(number || segment),
     number,
     title,
-    paragraphs,
     text: paragraphs.join('\n\n'),
     is_locked: false,
   };

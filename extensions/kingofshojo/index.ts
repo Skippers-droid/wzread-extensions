@@ -26,7 +26,7 @@ const mangaReaderConfig = {
   paginationBaseUrl: `${BASE_URL}/page/1/`,
   searchUrl: (query: string) => `${BASE_URL}/?s=${encodeURIComponent(query)}`,
   mangaUrl: (id: string) => `${BASE_URL}/manga/${id}/`,
-  chapterUrl: (bookId: string, chapter: string) => `${BASE_URL}/${bookId}-chapter-${chapter}/`,
+  chapterUrl: (id: string, chapter: string) => `${BASE_URL}/${id}-chapter-${chapter}/`,
 };
 
 class KingofshojoExtension extends MangaReaderExtension {

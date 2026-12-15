@@ -228,9 +228,9 @@ function createMangaReaderExtension(config, extConfig, defaultUA) {
         const html = await fetchHtml(url, userAgent);
         return parseMangaInfo(html, identifier);
     }
-    async function getChapterImages(bookId, userAgent, chapter = '1', page = 1, perPage = 5) {
+    async function getChapterImages(id, userAgent, chapter = '1', page = 1, perPage = 5) {
         const chapterNum = chapter.replace('chapter-', '');
-        const url = config.chapterUrl ? config.chapterUrl(bookId, chapterNum) : `${BASE_URL}/${bookId}-chapter-${chapterNum}/`;
+        const url = config.chapterUrl ? config.chapterUrl(id, chapterNum) : `${BASE_URL}/${id}-chapter-${chapterNum}/`;
         try {
             const html = await fetchHtml(url, userAgent);
             const allImages = parseChapterImages(html);
@@ -400,9 +400,9 @@ class MangaReaderExtension {
         const html = await this.fetchHtml(url, userAgent);
         return this.parseMangaInfo(html, identifier);
     }
-    async getChapterImages(bookId, userAgent, chapter = '1', page = 1, perPage = 5) {
+    async getChapterImages(id, userAgent, chapter = '1', page = 1, perPage = 5) {
         const chapterNum = chapter.replace('chapter-', '');
-        const url = this.config.chapterUrl ? this.config.chapterUrl(bookId, chapterNum) : `${this.config.baseUrl}/${bookId}-chapter-${chapterNum}/`;
+        const url = this.config.chapterUrl ? this.config.chapterUrl(id, chapterNum) : `${this.config.baseUrl}/${id}-chapter-${chapterNum}/`;
         try {
             const html = await this.fetchHtml(url, userAgent);
             const allImages = this.parseChapterImages(html);
@@ -1114,8 +1114,8 @@ function parseChapterReaderImages(html) {
     }
     return images;
 }
-async function getChapterImages(bookId, userAgent, chapter, page = 1, perPage = 5) {
-    const parts = parseSeriesId(bookId);
+async function getChapterImages(id, userAgent, chapter, page = 1, perPage = 5) {
+    const parts = parseSeriesId(id);
     const currentPage = normalizePage(page);
     const currentPerPage = normalizePerPage(perPage);
     const empty = {
@@ -1173,15 +1173,14 @@ function paragraphsFromChunks(chunks) {
     }
     return paragraphs;
 }
-async function getNovelChapter(bookId, userAgent, chapter) {
-    const parts = parseSeriesId(bookId);
+async function getNovelChapter(id, userAgent, chapter) {
+    const parts = parseSeriesId(id);
     const segment = normalizeChapterSegment(chapter);
     const number = chapterNumberOf(segment);
     const empty = {
         slug: segment ? String(number || segment) : '',
         number,
         title: segment ? `Chapter ${segment}` : '',
-        paragraphs: [],
         text: '',
         is_locked: false,
     };
@@ -1200,7 +1199,7 @@ async function getNovelChapter(bookId, userAgent, chapter) {
     const isLocked = props?.isLocked === true;
     const title = stripTags(String(props?.chapterTitle || '')) || `Chapter ${number || segment}`;
     if (isLocked) {
-        return { slug: String(number || segment), number, title, paragraphs: [], text: '', is_locked: true };
+        return { slug: String(number || segment), number, title, text: '', is_locked: true };
     }
     let paragraphs = paragraphsFromChunks(props?.paragraphs);
     if (paragraphs.length === 0) {
@@ -1214,7 +1213,6 @@ async function getNovelChapter(bookId, userAgent, chapter) {
         slug: String(number || segment),
         number,
         title,
-        paragraphs,
         text: paragraphs.join('\n\n'),
         is_locked: false,
     };

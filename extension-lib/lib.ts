@@ -63,7 +63,6 @@ export interface NovelChapterContent {
   number: number;
   title: string;
    
-  paragraphs: string[];
    
   text: string;
    
@@ -107,13 +106,13 @@ export type NovelInfoFunc = (
 ) => Promise<NovelInfo>;
 
 export type NovelChapterFunc = (
-  bookId: string,
+  id: string,
   userAgent: string,
   chapter: string,
 ) => Promise<NovelChapterContent>;
 
 export type ChapterImagesFunc = (
-  chapterId: string,
+  id: string,
   userAgent: string,
   chapter: string,
   page?: number,
@@ -276,7 +275,7 @@ export interface MangaReaderConfig {
   paginationBaseUrl?: string;
   searchUrl?: string;
   mangaUrl?: (id: string) => string;
-  chapterUrl?: (bookId: string, chapter: string) => string;
+  chapterUrl?: (id: string, chapter: string) => string;
   parseCard?: (html: string, cardClass: string) => SearchResult[];
   parseMangaInfo?: (html: string, identifier: string) => MangaInfo;
   parseChapterImages?: (html: string) => string[];
@@ -418,9 +417,9 @@ export function createMangaReaderExtension(config: MangaReaderConfig, extConfig:
     return parseMangaInfo(html, identifier);
   }
 
-  async function getChapterImages(bookId: string, userAgent: string, chapter = '1', page = 1, perPage = 5) {
+  async function getChapterImages(id: string, userAgent: string, chapter = '1', page = 1, perPage = 5) {
     const chapterNum = chapter.replace('chapter-', '');
-    const url = config.chapterUrl ? config.chapterUrl(bookId, chapterNum) : `${BASE_URL}/${bookId}-chapter-${chapterNum}/`;
+    const url = config.chapterUrl ? config.chapterUrl(id, chapterNum) : `${BASE_URL}/${id}-chapter-${chapterNum}/`;
     try {
       const html = await fetchHtml(url, userAgent);
       const allImages = parseChapterImages(html);
