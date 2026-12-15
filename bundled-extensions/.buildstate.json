@@ -2,36 +2,36 @@
   "asurascans": {
     "sourceHash": "92b70032f71d9f8c8c7d159444faab07d6369967451b40e67ef2e10efa971bbe",
     "jsHash": "7ab50d1e1cf56b12511e821e46a7526212c05e4f050858fa360050b4f3501a63",
-    "builtAt": "2026-12-15T16:09:18.871Z"
+    "builtAt": "2026-12-15T16:16:32.891Z"
   },
   "kingofshojo": {
     "sourceHash": "bb1d455e555ef416ccfc957f79f2caa1c1485e3ad394c7ed915f64b7e67387e0",
     "jsHash": "c6831335f327a1cc1c32661c360740804f658dfe5e47f8731eb939b6ab24cc23",
-    "builtAt": "2026-12-15T16:09:18.927Z"
+    "builtAt": "2026-12-15T16:16:32.958Z"
   },
   "qimanga": {
     "sourceHash": "4f551846ceea18f05f1f0f5057253a03419f9934119e8c05529dd87e8b4bac67",
     "jsHash": "4a0ff00f650e247b93d5b48f163d44dddc37508df7bfe11d337527140490774a",
-    "builtAt": "2026-12-15T16:09:18.993Z"
+    "builtAt": "2026-12-15T16:16:33.042Z"
   },
   "roliascan": {
     "sourceHash": "230e793da56aa2c535660364cb2cb9ed4dcef3a5f9963d1e940a5554fde36ea5",
     "jsHash": "9a5bef1b98d66d589ab5157f4ed5672f67fda4536a4d039c353c0139e637baed",
-    "builtAt": "2026-12-15T16:09:19.064Z"
+    "builtAt": "2026-12-15T16:16:33.154Z"
   },
   "thunderscans": {
     "sourceHash": "e9850788a24f69f3d87dfa50d22d84878a743cb18c5106823c3bf9dfe759445e",
     "jsHash": "43b9a3b2f0a0172f834cda7a280ba68414736657738d8c3df713a9c8d67a836a",
-    "builtAt": "2026-12-15T16:09:19.153Z"
+    "builtAt": "2026-12-15T16:16:33.252Z"
   },
   "vortexscans": {
     "sourceHash": "e83753150595e0e344cbd9abf1a43abba2a348e37dcfeb11aa44d383934e1f10",
     "jsHash": "964dd579853b61e0f7630c2458b90525af2be4c5309927e94d89314ab1e826c9",
-    "builtAt": "2026-12-15T16:09:19.210Z"
+    "builtAt": "2026-12-15T16:16:33.330Z"
   },
   "webtoon": {
     "sourceHash": "15670f432f3562b0ec2034872feaa60be783ec81f8372a4dd75a52ff8a2f647b",
     "jsHash": "d8e9c06205f3f0d6a30c78f40b0483f15d28033d9085a6fa3e721ea777d20eba",
-    "builtAt": "2026-12-15T16:09:19.305Z"
+    "builtAt": "2026-12-15T16:16:33.455Z"
   }
 }
