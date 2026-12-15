@@ -26,7 +26,7 @@ const mangaReaderConfig = {
   paginationBaseUrl: `${BASE_URL}/page/1/`,
   searchUrl: (query: string) => `${BASE_URL}/?s=${encodeURIComponent(query)}`,
   mangaUrl: (id: string) => `${BASE_URL}/comics/${id}/`,
-  chapterUrl: (bookId: string, chapter: string) => `${BASE_URL}/${bookId}-${chapter}/`,
+  chapterUrl: (bookId: string, chapter: string) => `${BASE_URL}/${bookId}-chapter-${chapter}/`,
 };
 
 class ThunderScansExtension extends MangaReaderExtension {
@@ -143,13 +143,54 @@ const originalParseChapterImages = extension['parseChapterImages'].bind(extensio
 extension['parseChapterImages'] = (html: string): string[] => {
   const images: string[] = [];
   const matchAll = extension['matchAll'].bind(extension);
-  const imagesM = /"images"\s*:\s*\[([\s\S]*?)\]/.exec(html);
-  if (imagesM) {
-    const imgRe = /"([^"]+\.(?:jpg|jpeg|png|webp|gif))"/g;
-    for (const cap of matchAll(imgRe, imagesM[1])) images.push(cap[1]);
+  const runIndex = html.indexOf('ts_reader.run(');
+  if (runIndex !== -1) {
+    const start = html.indexOf('{', runIndex);
+    if (start !== -1) {
+      let depth = 0;
+      let inString = false;
+      let escaped = false;
+      let end = -1;
+      for (let i = start; i < html.length; i++) {
+        const ch = html[i];
+        if (inString) {
+          if (escaped) escaped = false;
+          else if (ch === '\\') escaped = true;
+          else if (ch === '"') inString = false;
+        } else if (ch === '"') inString = true;
+        else if (ch === '{') depth++;
+        else if (ch === '}') {
+          depth--;
+          if (depth === 0) { end = i; break; }
+        }
+      }
+      if (end !== -1) {
+        try {
+          const readerConfig = JSON.parse(html.slice(start, end + 1));
+          const sources = Array.isArray(readerConfig?.sources) ? readerConfig.sources : [];
+          const preferred = sources.find((s: any) => s?.source === readerConfig?.defaultSource) || sources[0];
+          if (preferred && Array.isArray(preferred.images)) {
+            for (const url of preferred.images) {
+              if (typeof url === 'string' && url) images.push(url);
+            }
+          }
+        } catch {
+        }
+      }
+    }
   }
   if (images.length === 0) {
-    const altRe = /https:\/\/en-thunderscans\.com\/wp-content\/uploads\/manga\/[^"]+\.(?:jpg|jpeg|png|webp|gif)/g;
+    const readerAreaM = /<div id="readerarea"[^>]*>([\s\S]*?)<\/div>/.exec(html);
+    if (readerAreaM) {
+      const imgRe = /<img[^>]*src="([^"]+)"[^>]*>/g;
+      for (const cap of matchAll(imgRe, readerAreaM[1])) {
+        const src = cap[1];
+        if (!src.includes('data:') && !src.includes('blank') && !src.includes('loading')) images.push(src);
+      }
+    }
+  }
+  if (images.length === 0) {
+    const altRe = /https:\/\/en-thunderscans\.com\/wp-content\/uploads\/manga\/[^"'\s]+\.(?:jpg|jpeg|png|webp|gif)/g;
     for (const cap of matchAll(altRe, html)) images.push(cap[0]);
   }
   return images;

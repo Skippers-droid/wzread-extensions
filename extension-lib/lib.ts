@@ -97,11 +97,13 @@ export type PaginatedFunc = (
 export type GetSeriesFunc = (
   identifier: string,
   userAgent: string,
+  isNovel?: boolean,
 ) => Promise<MangaInfo>;
 
 export type NovelInfoFunc = (
   identifier: string,
   userAgent: string,
+  isNovel?: boolean,
 ) => Promise<NovelInfo>;
 
 export type NovelChapterFunc = (
@@ -215,12 +217,12 @@ export class ExtensionClient {
       case 'getLatest': return await this.functions.getLatest?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
       case 'getFiltered': return await this.functions.getFiltered?.(params[0] || '', ua, params[2] ?? params[1] ?? 1, this.normalizeIsNovelParam(params));
       case 'getPagination': return await this.functions.getPagination?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
-      case 'manga_info': return await this.functions.mangaInfo?.(params[0] || '', ua);
+      case 'manga_info': return await this.functions.mangaInfo?.(params[0] || '', ua, this.normalizeIsNovelParam(params.slice(1)));
       
       
       
-      case 'novel_info': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua);
-      case 'novelInfo': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua);
+      case 'novel_info': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua, true);
+      case 'novelInfo': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua, true);
       case 'get_novel_chapter':
       case 'novel_chapter':
       case 'novelChapter': return await this.functions.novelChapter?.(params[0] || '', ua, params[1] || '');

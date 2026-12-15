@@ -55,9 +55,9 @@ class ExtensionClient {
             case 'getLatest': return await this.functions.getLatest?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
             case 'getFiltered': return await this.functions.getFiltered?.(params[0] || '', ua, params[2] ?? params[1] ?? 1, this.normalizeIsNovelParam(params));
             case 'getPagination': return await this.functions.getPagination?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
-            case 'manga_info': return await this.functions.mangaInfo?.(params[0] || '', ua);
-            case 'novel_info': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua);
-            case 'novelInfo': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua);
+            case 'manga_info': return await this.functions.mangaInfo?.(params[0] || '', ua, this.normalizeIsNovelParam(params.slice(1)));
+            case 'novel_info': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua, true);
+            case 'novelInfo': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua, true);
             case 'get_novel_chapter':
             case 'novel_chapter':
             case 'novelChapter': return await this.functions.novelChapter?.(params[0] || '', ua, params[1] || '');
@@ -528,6 +528,34 @@ function matchAll(re, html) {
 function stripUrlToken(segment) {
     return String(segment || '').replace(/-[0-9a-f]{8}$/i, '');
 }
+function metaContent(html, key) {
+    const forward = html.match(new RegExp(`<meta[^>]*(?:property|name)="${key}"[^>]*\\bcontent="([^"]*)"`))?.[1];
+    if (forward)
+        return forward;
+    return html.match(new RegExp(`<meta[^>]*\\bcontent="([^"]*)"[^>]*(?:property|name)="${key}"`))?.[1] || '';
+}
+function absoluteUrl(url) {
+    const u = decodeEntities(String(url || '').trim());
+    if (!u)
+        return '';
+    if (u.startsWith('//'))
+        return `https:${u}`;
+    if (u.startsWith('/'))
+        return `${SITE_URL}${u}`;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(u))
+        return `${SITE_URL}/${u}`;
+    return u;
+}
+function coverFromHtml(html) {
+    const og = absoluteUrl(metaContent(html, 'og:image'));
+    if (og)
+        return og;
+    const twitter = absoluteUrl(metaContent(html, 'twitter:image'));
+    if (twitter)
+        return twitter;
+    const img = html.match(/<img[^>]*\bsrc="([^"]*asura-images\/covers\/[^"]+)"/)?.[1] || '';
+    return absoluteUrl(decodeEntities(img).replace(/-(?:160|400)\.(webp|jpg|png)$/i, '.$1'));
+}
 function encodeSeriesId(parts) {
     const slug = stripUrlToken(parts.slug);
     return parts.kind === 'novel' ? `novel__${slug}` : slug;
@@ -673,7 +701,7 @@ function toComicResult(item) {
         id: slug,
         slug,
         title: item?.title || slug,
-        cover: item?.cover_url || item?.cover || '',
+        cover: absoluteUrl(item?.cover_url || item?.cover || ''),
         status: titleCase(item?.status || ''),
         type: titleCase(item?.type || ''),
         kind: 'comic',
@@ -685,7 +713,7 @@ function toNovelResult(item) {
         id: encodeSeriesId({ kind: 'novel', slug }),
         slug: encodeSeriesId({ kind: 'novel', slug }),
         title: item?.title || slug,
-        cover: item?.cover_url || item?.cover || '',
+        cover: absoluteUrl(item?.cover_url || item?.cover || ''),
         status: titleCase(item?.status || ''),
         type: 'Novel',
         kind: 'novel',
@@ -897,18 +925,17 @@ async function comicMangaInfo(slug, userAgent) {
     const title = stripTags(String(modal?.title || '')) ||
         stripTags(String(jsonLd.name || '')) ||
         stripTags(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] || '') ||
-        stripTags((html.match(/<meta property="og:title" content="([^"]+)"/)?.[1] || '').replace(/\s*\|\s*Asura Scans$/, '')) ||
+        stripTags(metaContent(html, 'og:title').replace(/\s*\|\s*Asura Scans$/, '')) ||
         slug;
     const altTitle = stripTags(String(modal?.alternativeTitles || '')) ||
         stripTags(String(jsonLd.alternateName || '')) ||
         stripTags(html.match(/<p id="alt-titles"[^>]*>([\s\S]*?)<\/p>/)?.[1] || '');
     const description = stripTags(String(modal?.description || '')) ||
         stripTags(html.match(/<div id="description-text"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '') ||
-        decodeEntities(html.match(/<meta property="og:description" content="([^"]+)"/)?.[1] || '');
-    const cover = decodeEntities(String(modal?.coverUrl || '')) ||
-        decodeEntities(typeof jsonLd.image === 'string'
-            ? jsonLd.image
-            : jsonLd.image?.url || html.match(/<meta property="og:image" content="([^"]+)"/)?.[1] || '');
+        decodeEntities(metaContent(html, 'og:description'));
+    const cover = absoluteUrl(String(modal?.coverUrl || '')) ||
+        absoluteUrl(typeof jsonLd.image === 'string' ? jsonLd.image : jsonLd.image?.url || '') ||
+        coverFromHtml(html);
     const author = stripTags(String(modal?.author || '')) ||
         stripTags(String(jsonLd.author?.name || ''));
     const artist = stripTags(String(modal?.artist || '')) ||
@@ -988,13 +1015,13 @@ async function novelMangaInfo(slug, userAgent) {
     const html = await fetchHtml(seriesPageUrl('novel', slug), userAgent);
     const id = encodeSeriesId({ kind: 'novel', slug });
     const title = stripTags(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] || '') ||
-        stripTags((html.match(/<meta property="og:title" content="([^"]+)"/)?.[1] || '').replace(/\s*-\s*Asura Scans$/, '')) ||
+        stripTags(metaContent(html, 'og:title').replace(/\s*-\s*Asura Scans$/, '')) ||
         slug;
     const altTitle = stripTags(html.match(/<p id="alt-titles"[^>]*>([\s\S]*?)<\/p>/)?.[1] || '');
     const description = stripTags(html.match(/<div id="description-text"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '') ||
         stripTags(html.match(/<div id="mobile-description-text"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '') ||
-        decodeEntities(html.match(/<meta name="description" content="([^"]+)"/)?.[1] || '');
-    const cover = decodeEntities(html.match(/<meta property="og:image" content="([^"]+)"/)?.[1] || '');
+        decodeEntities(metaContent(html, 'description'));
+    const cover = coverFromHtml(html);
     const authorMatch = html.match(/<a\s+href="\/browse\/novels\?author=([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
     const author = stripTags(authorMatch?.[2] || '') || decodeEntities(authorMatch?.[1] || '');
     let status = 'Unknown';
@@ -1052,9 +1079,9 @@ async function novelMangaInfo(slug, userAgent) {
         chapters,
     };
 }
-async function mangaInfo(identifier, userAgent) {
+async function mangaInfo(identifier, userAgent, isNovel = false) {
     const parts = parseSeriesId(identifier);
-    return parts.kind === 'novel'
+    return isNovel || parts.kind === 'novel'
         ? novelMangaInfo(parts.slug, userAgent)
         : comicMangaInfo(parts.slug, userAgent);
 }

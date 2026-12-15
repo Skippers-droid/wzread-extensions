@@ -17,6 +17,7 @@ class ExtensionClient {
     getDescription() { return this.config.description; }
     getAuthor() { return this.config.author; }
     getCover() { return this.config.cover ?? ''; }
+    getHasNovels() { return this.config.has_novels ?? false; }
     getUserAgent() { return this.userAgent; }
     setUserAgent(ua) { this.userAgent = ua; }
     setSearch(fn) { this.functions.search = fn; }
@@ -26,23 +27,42 @@ class ExtensionClient {
     setGetPagination(fn) { this.functions.getPagination = fn; }
     setMangaInfo(fn) { this.functions.mangaInfo = fn; }
     setChapterImages(fn) { this.functions.chapterImages = fn; }
+    setNovelInfo(fn) { this.functions.novelInfo = fn; }
+    setNovelChapter(fn) { this.functions.novelChapter = fn; }
     normalizePageParam(params) {
         if (params.length >= 2 && typeof params[0] === 'string' && params[0].includes('Mozilla/')) {
             return typeof params[1] === 'number' ? params[1] : 1;
         }
         return typeof params[0] === 'number' ? params[0] : 1;
     }
+    normalizeIsNovelParam(params) {
+        for (const param of params) {
+            if (param === true)
+                return true;
+            if (typeof param !== 'string')
+                continue;
+            const value = param.trim().toLowerCase();
+            if (value === 'novel' || value === 'novels')
+                return true;
+        }
+        return false;
+    }
     async call(method, params) {
         const ua = this.userAgent;
         switch (method) {
-            case 'search': return await this.functions.search?.(params[0] || '', ua);
-            case 'getPopular': return await this.functions.getPopular?.(ua, this.normalizePageParam(params));
-            case 'getLatest': return await this.functions.getLatest?.(ua, this.normalizePageParam(params));
-            case 'getFiltered': return await this.functions.getFiltered?.(params[0] || '', ua, params[2] ?? params[1] ?? 1);
-            case 'getPagination': return await this.functions.getPagination?.(ua, this.normalizePageParam(params));
-            case 'manga_info': return await this.functions.mangaInfo?.(params[0] || '', ua);
+            case 'search': return await this.functions.search?.(params[0] || '', ua, this.normalizeIsNovelParam(params.slice(1)));
+            case 'getPopular': return await this.functions.getPopular?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
+            case 'getLatest': return await this.functions.getLatest?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
+            case 'getFiltered': return await this.functions.getFiltered?.(params[0] || '', ua, params[2] ?? params[1] ?? 1, this.normalizeIsNovelParam(params));
+            case 'getPagination': return await this.functions.getPagination?.(ua, this.normalizePageParam(params), this.normalizeIsNovelParam(params));
+            case 'manga_info': return await this.functions.mangaInfo?.(params[0] || '', ua, this.normalizeIsNovelParam(params.slice(1)));
+            case 'novel_info': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua, true);
+            case 'novelInfo': return await (this.functions.novelInfo ?? this.functions.mangaInfo)?.(params[0] || '', ua, true);
+            case 'get_novel_chapter':
+            case 'novel_chapter':
+            case 'novelChapter': return await this.functions.novelChapter?.(params[0] || '', ua, params[1] || '');
             case 'get_chapter_images': return await this.functions.chapterImages?.(params[0] || '', ua, params[1] || '', params[2] || 1, params[3] || 5);
-            case 'extension_info': return { id: this.config.id, name: this.config.name, version: this.config.version, description: this.config.description, author: this.config.author, cover: this.config.cover, icon: this.config.icon };
+            case 'extension_info': return { id: this.config.id, name: this.config.name, version: this.config.version, description: this.config.description, author: this.config.author, cover: this.config.cover, icon: this.config.icon, has_novels: this.config.has_novels ?? false };
             default: throw new Error(`Unknown method: ${method}`);
         }
     }
@@ -91,7 +111,7 @@ function createMangaReaderExtension(config, extConfig, defaultUA) {
             throw new Error(`HTTP error! status: ${res.status}`);
         return res.text();
     }
-    const parseCard = config.parseCard || defaultParseCard(config.cardClass);
+    const parseCard = (html) => (config.parseCard || defaultParseCard(config.cardClass))(html, config.cardClass);
     const parseMangaInfo = config.parseMangaInfo || defaultParseMangaInfo(config);
     const parseChapterImages = config.parseChapterImages || defaultParseChapterImages(config);
     const parseChapters = config.parseChapters || defaultParseChapters(config);
@@ -233,6 +253,7 @@ function createMangaReaderExtension(config, extConfig, defaultUA) {
     client.setGetFiltered(getFiltered);
     client.setMangaInfo(mangaInfo);
     client.setChapterImages(getChapterImages);
+    client.setNovelInfo(mangaInfo);
     return client;
 }
 
@@ -258,6 +279,7 @@ class MangaReaderExtension {
         this.client.setGetFiltered(this.getFiltered.bind(this));
         this.client.setMangaInfo(this.mangaInfo.bind(this));
         this.client.setChapterImages(this.getChapterImages.bind(this));
+        this.client.setNovelInfo(this.mangaInfo.bind(this));
     }
     async fetchHtml(url, userAgent) {
         const ua = userAgent || this.defaultUA;
@@ -433,7 +455,7 @@ const mangaReaderConfig = {
     paginationBaseUrl: `${BASE_URL}/page/1/`,
     searchUrl: (query) => `${BASE_URL}/?s=${encodeURIComponent(query)}`,
     mangaUrl: (id) => `${BASE_URL}/comics/${id}/`,
-    chapterUrl: (bookId, chapter) => `${BASE_URL}/${bookId}-${chapter}/`,
+    chapterUrl: (bookId, chapter) => `${BASE_URL}/${bookId}-chapter-${chapter}/`,
 };
 class ThunderScansExtension extends MangaReaderExtension {
     constructor() {
@@ -532,14 +554,66 @@ const originalParseChapterImages = extension['parseChapterImages'].bind(extensio
 extension['parseChapterImages'] = (html) => {
     const images = [];
     const matchAll = extension['matchAll'].bind(extension);
-    const imagesM = /"images"\s*:\s*\[([\s\S]*?)\]/.exec(html);
-    if (imagesM) {
-        const imgRe = /"([^"]+\.(?:jpg|jpeg|png|webp|gif))"/g;
-        for (const cap of matchAll(imgRe, imagesM[1]))
-            images.push(cap[1]);
+    const runIndex = html.indexOf('ts_reader.run(');
+    if (runIndex !== -1) {
+        const start = html.indexOf('{', runIndex);
+        if (start !== -1) {
+            let depth = 0;
+            let inString = false;
+            let escaped = false;
+            let end = -1;
+            for (let i = start; i < html.length; i++) {
+                const ch = html[i];
+                if (inString) {
+                    if (escaped)
+                        escaped = false;
+                    else if (ch === '\\')
+                        escaped = true;
+                    else if (ch === '"')
+                        inString = false;
+                }
+                else if (ch === '"')
+                    inString = true;
+                else if (ch === '{')
+                    depth++;
+                else if (ch === '}') {
+                    depth--;
+                    if (depth === 0) {
+                        end = i;
+                        break;
+                    }
+                }
+            }
+            if (end !== -1) {
+                try {
+                    const readerConfig = JSON.parse(html.slice(start, end + 1));
+                    const sources = Array.isArray(readerConfig?.sources) ? readerConfig.sources : [];
+                    const preferred = sources.find((s) => s?.source === readerConfig?.defaultSource) || sources[0];
+                    if (preferred && Array.isArray(preferred.images)) {
+                        for (const url of preferred.images) {
+                            if (typeof url === 'string' && url)
+                                images.push(url);
+                        }
+                    }
+                }
+                catch {
+                }
+            }
+        }
     }
     if (images.length === 0) {
-        const altRe = /https:\/\/en-thunderscans\.com\/wp-content\/uploads\/manga\/[^"]+\.(?:jpg|jpeg|png|webp|gif)/g;
+        const readerAreaM = /<div id="readerarea"[^>]*>([\s\S]*?)<\/div>/.exec(html);
+        if (readerAreaM) {
+            const imgRe = /<img[^>]*src="([^"]+)"[^>]*>/g;
+            for (const cap of matchAll(imgRe, readerAreaM[1])) {
+                const src = cap[1];
+                if (!src.includes('data:') && !src.includes('blank') && !src.includes('loading'))
+                    images.push(src);
+            }
+        }
+    }
+    if (images.length === 0) {
+        const altRe = /https:\/\/en-thunderscans\.com\/wp-content\/uploads\/manga\/[^"'\s]+\.(?:jpg|jpeg|png|webp|gif)/g;
         for (const cap of matchAll(altRe, html))
             images.push(cap[0]);
     }

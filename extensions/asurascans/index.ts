@@ -128,6 +128,30 @@ function stripUrlToken(segment: string): string {
   return String(segment || '').replace(/-[0-9a-f]{8}$/i, '');
 }
 
+function metaContent(html: string, key: string): string {
+  const forward = html.match(new RegExp(`<meta[^>]*(?:property|name)="${key}"[^>]*\\bcontent="([^"]*)"`))?.[1];
+  if (forward) return forward;
+  return html.match(new RegExp(`<meta[^>]*\\bcontent="([^"]*)"[^>]*(?:property|name)="${key}"`))?.[1] || '';
+}
+
+function absoluteUrl(url: string): string {
+  const u = decodeEntities(String(url || '').trim());
+  if (!u) return '';
+  if (u.startsWith('//')) return `https:${u}`;
+  if (u.startsWith('/')) return `${SITE_URL}${u}`;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) return `${SITE_URL}/${u}`;
+  return u;
+}
+
+function coverFromHtml(html: string): string {
+  const og = absoluteUrl(metaContent(html, 'og:image'));
+  if (og) return og;
+  const twitter = absoluteUrl(metaContent(html, 'twitter:image'));
+  if (twitter) return twitter;
+  const img = html.match(/<img[^>]*\bsrc="([^"]*asura-images\/covers\/[^"]+)"/)?.[1] || '';
+  return absoluteUrl(decodeEntities(img).replace(/-(?:160|400)\.(webp|jpg|png)$/i, '.$1'));
+}
+
 type SeriesKind = 'comic' | 'novel';
 
 interface SeriesParts {
@@ -297,7 +321,7 @@ function toComicResult(item: any): SearchResult {
     id: slug,
     slug,
     title: item?.title || slug,
-    cover: item?.cover_url || item?.cover || '',
+    cover: absoluteUrl(item?.cover_url || item?.cover || ''),
     status: titleCase(item?.status || ''),
     type: titleCase(item?.type || ''),
     kind: 'comic',
@@ -310,7 +334,7 @@ function toNovelResult(item: any): SearchResult {
     id: encodeSeriesId({ kind: 'novel', slug }),
     slug: encodeSeriesId({ kind: 'novel', slug }),
     title: item?.title || slug,
-    cover: item?.cover_url || item?.cover || '',
+    cover: absoluteUrl(item?.cover_url || item?.cover || ''),
     status: titleCase(item?.status || ''),
     type: 'Novel',
     kind: 'novel',
@@ -582,12 +606,7 @@ async function comicMangaInfo(slug: string, userAgent: string): Promise<MangaInf
     stripTags(String(modal?.title || '')) ||
     stripTags(String(jsonLd.name || '')) ||
     stripTags(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] || '') ||
-    stripTags(
-      (html.match(/<meta property="og:title" content="([^"]+)"/)?.[1] || '').replace(
-        /\s*\|\s*Asura Scans$/,
-        '',
-      ),
-    ) ||
+    stripTags(metaContent(html, 'og:title').replace(/\s*\|\s*Asura Scans$/, '')) ||
     slug;
 
   const altTitle =
@@ -598,15 +617,12 @@ async function comicMangaInfo(slug: string, userAgent: string): Promise<MangaInf
   const description =
     stripTags(String(modal?.description || '')) ||
     stripTags(html.match(/<div id="description-text"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '') ||
-    decodeEntities(html.match(/<meta property="og:description" content="([^"]+)"/)?.[1] || '');
+    decodeEntities(metaContent(html, 'og:description'));
 
   const cover =
-    decodeEntities(String(modal?.coverUrl || '')) ||
-    decodeEntities(
-      typeof jsonLd.image === 'string'
-        ? jsonLd.image
-        : jsonLd.image?.url || html.match(/<meta property="og:image" content="([^"]+)"/)?.[1] || '',
-    );
+    absoluteUrl(String(modal?.coverUrl || '')) ||
+    absoluteUrl(typeof jsonLd.image === 'string' ? jsonLd.image : jsonLd.image?.url || '') ||
+    coverFromHtml(html);
 
   const author =
     stripTags(String(modal?.author || '')) ||
@@ -695,12 +711,7 @@ async function novelMangaInfo(slug: string, userAgent: string): Promise<NovelInf
 
   const title =
     stripTags(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] || '') ||
-    stripTags(
-      (html.match(/<meta property="og:title" content="([^"]+)"/)?.[1] || '').replace(
-        /\s*-\s*Asura Scans$/,
-        '',
-      ),
-    ) ||
+    stripTags(metaContent(html, 'og:title').replace(/\s*-\s*Asura Scans$/, '')) ||
     slug;
 
   const altTitle = stripTags(
@@ -712,11 +723,9 @@ async function novelMangaInfo(slug: string, userAgent: string): Promise<NovelInf
     stripTags(
       html.match(/<div id="mobile-description-text"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '',
     ) ||
-    decodeEntities(html.match(/<meta name="description" content="([^"]+)"/)?.[1] || '');
+    decodeEntities(metaContent(html, 'description'));
 
-  const cover = decodeEntities(
-    html.match(/<meta property="og:image" content="([^"]+)"/)?.[1] || '',
-  );
+  const cover = coverFromHtml(html);
 
   const authorMatch = html.match(
     /<a\s+href="\/browse\/novels\?author=([^"]+)"[^>]*>([\s\S]*?)<\/a>/,
@@ -782,9 +791,9 @@ async function novelMangaInfo(slug: string, userAgent: string): Promise<NovelInf
   };
 }
 
-async function mangaInfo(identifier: string, userAgent: string): Promise<MangaInfo> {
+async function mangaInfo(identifier: string, userAgent: string, isNovel = false): Promise<MangaInfo> {
   const parts = parseSeriesId(identifier);
-  return parts.kind === 'novel'
+  return isNovel || parts.kind === 'novel'
     ? novelMangaInfo(parts.slug, userAgent)
     : comicMangaInfo(parts.slug, userAgent);
 }

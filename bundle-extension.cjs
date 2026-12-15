@@ -56,6 +56,18 @@ function loadConfig(configPath) {
   }
 }
 
+function extractExtensionVersion(extDir) {
+  try {
+    const indexTsPath = path.join(extDir, 'index.ts');
+    if (!fs.existsSync(indexTsPath)) return '1.0.0';
+    const src = fs.readFileSync(indexTsPath, 'utf-8');
+    const match = src.match(/version:\s*['"]([^'"]+)['"]/);
+    return match ? match[1] : '1.0.0';
+  } catch {
+    return '1.0.0';
+  }
+}
+
 function hashFile(filePath) {
   return new Promise((resolve, reject) => {
     const hash = crypto.createHash('sha256');
@@ -240,7 +252,7 @@ async function stageExtension(extDir, id, config, bundledJS) {
   } catch {}
 
   const metaData = {
-    id, name: id, version: '1.0.0',
+    id, name: id, version: extractExtensionVersion(extDir),
     bundled: true, bundledAt: new Date().toISOString(),
     has_novels: hasNovels,
   };
@@ -497,7 +509,7 @@ async function downloadMode(config) {
         const exeUrl = `${base}/bundled-extensions/${id}/${nameJS}`;
         const exeDest = path.join(extOutputDir, nameJS);
         await downloadFile(exeUrl, exeDest);
-        let metaData = { id, name: id, version: '1.0.0', bundled: true,
+        let metaData = { id, name: id, version: extractExtensionVersion(extDir), bundled: true,
           bundledAt: new Date().toISOString(), methods: DEFAULT_METHODS };
         results.push({ name: id, stagingDir: extOutputDir, metaData, coverUrl: metaData.cover || null, iconUrl: metaData.icon || null });
         successCount++;
