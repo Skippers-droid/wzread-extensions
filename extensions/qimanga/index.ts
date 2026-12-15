@@ -20,7 +20,6 @@ const config: ExtensionConfig = {
   version: '2.0.1',
   description: 'Qimanga extension - Read comics from Qimanga',
   author: 'wzread',
-  cover: './extension_cover.png',
   icon: './extension_icon.png',
 };
 

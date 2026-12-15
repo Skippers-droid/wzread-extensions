@@ -97,7 +97,7 @@ function saveBuildState(statePath, state) {
   fs.writeFileSync(statePath, JSON.stringify(state, null, 2));
 }
 
-function jsName(extId) { return `${extId}${JS_NAME}`; }
+function jsName(id) { return `${id}${JS_NAME}`; }
 
 function compileExtensionLib(extLibDir) {
   const libTsPath = path.join(extLibDir, 'lib.ts');
@@ -280,6 +280,8 @@ async function stageExtension(extDir, id, config, bundledJS) {
     metaData[key] = coverUrl;
     log(`    ✓ ${key} image found`, 'success');
   }
+
+  if (!metaData.cover && metaData.icon) metaData.cover = metaData.icon;
 
   log(`    ✓ ${id} staged successfully`, 'success');
   return { name: id, stagingDir, metaData, coverUrl: metaData.cover || null, iconUrl: metaData.icon || null };

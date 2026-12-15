@@ -28,7 +28,6 @@ const config: ExtensionConfig = {
   version: '1.0.0',
   description: 'WEBTOON extension - Read comics from WEBTOON',
   author: 'wzread',
-  cover: './extension_cover.png',
   icon: './extension_icon.png',
 };
 

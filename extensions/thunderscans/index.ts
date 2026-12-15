@@ -15,6 +15,7 @@ const config: ExtensionConfig = {
   version: '1.0.0',
   description: 'ThunderScans EN extension - Read comics from ThunderScans',
   author: 'wzread',
+  icon: './extension_icon.png',
 };
 
 const mangaReaderConfig = {
@@ -30,9 +31,6 @@ const mangaReaderConfig = {
 };
 
 class ThunderScansExtension extends MangaReaderExtension {
-  private client: ExtensionClient;
-  private config: typeof mangaReaderConfig;
-  private defaultUA: string;
 
   constructor() {
     const extConfig: ExtensionConfig = {
@@ -41,6 +39,7 @@ class ThunderScansExtension extends MangaReaderExtension {
       version: '1.0.0',
       description: 'ThunderScans EN extension - Read comics from ThunderScans',
       author: 'wzread',
+      icon: './extension_icon.png',
     };
     super(extConfig, mangaReaderConfig, '');
     this.config = mangaReaderConfig;

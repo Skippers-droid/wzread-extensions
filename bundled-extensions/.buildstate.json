@@ -1,37 +1,37 @@
 {
+  "asurascans": {
+    "sourceHash": "92b70032f71d9f8c8c7d159444faab07d6369967451b40e67ef2e10efa971bbe",
+    "jsHash": "7ab50d1e1cf56b12511e821e46a7526212c05e4f050858fa360050b4f3501a63",
+    "builtAt": "2026-12-15T16:09:18.871Z"
+  },
   "kingofshojo": {
-    "sourceHash": "817b69bcecb916f24757dee416e86b43cc80ed17735731a8f0c608f998700c4b",
-    "jsHash": "6a29a4c81c1fd5aacc881aee372651afa094946dc831e3f9fc856c0e9ff51f80",
-    "builtAt": "2026-12-15T10:58:10.085Z"
+    "sourceHash": "bb1d455e555ef416ccfc957f79f2caa1c1485e3ad394c7ed915f64b7e67387e0",
+    "jsHash": "c6831335f327a1cc1c32661c360740804f658dfe5e47f8731eb939b6ab24cc23",
+    "builtAt": "2026-12-15T16:09:18.927Z"
   },
   "qimanga": {
-    "sourceHash": "89c83889ab80aa45264a16d1a71e771df09b1cca2899163d3d1711d5d179b104",
-    "jsHash": "c3cac5864048fc62a6a4286620433a3adcfb115426a664b7e2d419231310eddd",
-    "builtAt": "2026-12-15T10:58:10.178Z"
+    "sourceHash": "4f551846ceea18f05f1f0f5057253a03419f9934119e8c05529dd87e8b4bac67",
+    "jsHash": "4a0ff00f650e247b93d5b48f163d44dddc37508df7bfe11d337527140490774a",
+    "builtAt": "2026-12-15T16:09:18.993Z"
   },
   "roliascan": {
-    "sourceHash": "175c51750eb27910c33c9bc7e7e38dca2c00738dbdcac35e5b55c9fb7027536e",
-    "jsHash": "ed9d4ba17a4c735d9cc640bcd2c6d7d7bc0705c68c0eae1906a7d35968a2b33d",
-    "builtAt": "2026-12-15T10:58:10.288Z"
+    "sourceHash": "230e793da56aa2c535660364cb2cb9ed4dcef3a5f9963d1e940a5554fde36ea5",
+    "jsHash": "9a5bef1b98d66d589ab5157f4ed5672f67fda4536a4d039c353c0139e637baed",
+    "builtAt": "2026-12-15T16:09:19.064Z"
   },
   "thunderscans": {
-    "sourceHash": "98924f1e8625a2ae72f919a0cd427931b11dbe357189b70b3da924a7d36aaedf",
-    "jsHash": "6928d6b59481d4f8327447de205adff701e297d8ba4db4bff396fceca2967714",
-    "builtAt": "2026-12-15T10:58:10.432Z"
+    "sourceHash": "e9850788a24f69f3d87dfa50d22d84878a743cb18c5106823c3bf9dfe759445e",
+    "jsHash": "43b9a3b2f0a0172f834cda7a280ba68414736657738d8c3df713a9c8d67a836a",
+    "builtAt": "2026-12-15T16:09:19.153Z"
   },
   "vortexscans": {
-    "sourceHash": "5d4fd1b4e7d9a5967ec73654bd1873aa5a0ebe4ef3965a7a12439bf549a9b701",
-    "jsHash": "223c102ed396cc587a2dba367a3f1cb63f620404bc8b4a33a7e89ad63cc6bcfc",
-    "builtAt": "2026-12-15T10:58:10.522Z"
-  },
-  "asurascans": {
-    "sourceHash": "c05aa50aa194178668fdca83ac8fb46b1220d0339c4e56f6814c41e430c756d1",
-    "jsHash": "d112e255ed979d03c5ffc4d654cd75a21a7f2106fdacb6c59891b0e85555f3ed",
-    "builtAt": "2026-12-15T10:58:10.007Z"
+    "sourceHash": "e83753150595e0e344cbd9abf1a43abba2a348e37dcfeb11aa44d383934e1f10",
+    "jsHash": "964dd579853b61e0f7630c2458b90525af2be4c5309927e94d89314ab1e826c9",
+    "builtAt": "2026-12-15T16:09:19.210Z"
   },
   "webtoon": {
-    "sourceHash": "4978c32c11ed10d52006ddd520a312139ed99f39b1a0fee8e404c4046d1e1cd4",
-    "jsHash": "9939b28ed44e5e374c4de8f70d1b74badae5b4e135deb3d17c90672b9b19db78",
-    "builtAt": "2026-12-15T10:58:10.635Z"
+    "sourceHash": "15670f432f3562b0ec2034872feaa60be783ec81f8372a4dd75a52ff8a2f647b",
+    "jsHash": "d8e9c06205f3f0d6a30c78f40b0483f15d28033d9085a6fa3e721ea777d20eba",
+    "builtAt": "2026-12-15T16:09:19.305Z"
   }
 }

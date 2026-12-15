@@ -16,7 +16,8 @@ class ExtensionClient {
     getVersion() { return this.config.version; }
     getDescription() { return this.config.description; }
     getAuthor() { return this.config.author; }
-    getCover() { return this.config.cover ?? ''; }
+    getCover() { return this.config.cover ?? this.config.icon ?? ''; }
+    getIcon() { return this.config.icon ?? this.config.cover ?? ''; }
     getHasNovels() { return this.config.has_novels ?? false; }
     getUserAgent() { return this.userAgent; }
     setUserAgent(ua) { this.userAgent = ua; }
@@ -62,7 +63,7 @@ class ExtensionClient {
             case 'novel_chapter':
             case 'novelChapter': return await this.functions.novelChapter?.(params[0] || '', ua, params[1] || '');
             case 'get_chapter_images': return await this.functions.chapterImages?.(params[0] || '', ua, params[1] || '', params[2] || 1, params[3] || 5);
-            case 'extension_info': return { id: this.config.id, name: this.config.name, version: this.config.version, description: this.config.description, author: this.config.author, cover: this.config.cover, icon: this.config.icon, has_novels: this.config.has_novels ?? false };
+            case 'extension_info': return { id: this.config.id, name: this.config.name, version: this.config.version, description: this.config.description, author: this.config.author, cover: this.config.cover ?? this.config.icon, icon: this.config.icon ?? this.config.cover, has_novels: this.config.has_novels ?? false };
             default: throw new Error(`Unknown method: ${method}`);
         }
     }
@@ -187,7 +188,7 @@ function createMangaReaderExtension(config, extConfig, defaultUA) {
         };
     }
     async function search(query, userAgent) {
-        const url = config.searchUrl ? config.searchUrl(query) : `${BASE_URL}/?s=${encodeURIComponent(query)}`;
+        const url = typeof config.searchUrl === 'function' ? config.searchUrl(query) : config.searchUrl ? `${config.searchUrl}${encodeURIComponent(query)}` : `${BASE_URL}/?s=${encodeURIComponent(query)}`;
         const html = await fetchHtml(url, userAgent);
         return { data: parseCard(html), total: 0, page: 1, per_page: 0, has_more: false };
     }
@@ -447,7 +448,6 @@ const config = {
     version: '2.0.1',
     description: 'Qimanga extension - Read comics from Qimanga',
     author: 'wzread',
-    cover: './extension_cover.png',
     icon: './extension_icon.png',
 };
 exports.config = config;

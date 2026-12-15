@@ -14,6 +14,7 @@ const config: ExtensionConfig = {
   version: '1.0.0',
   description: 'Vortex Scans extension - Read Comics, manga, manhua, manhwa',
   author: 'wzread',
+  icon: './extension_icon.png',
 };
 
 const API_URL = 'https://api.vortexscans.org';
@@ -73,9 +74,6 @@ const mangaReaderConfig = {
 };
 
 class VortexScansExtension extends MangaReaderExtension {
-  private client: ExtensionClient;
-  private config: typeof mangaReaderConfig;
-  private defaultUA: string;
 
   constructor() {
     const extConfig: ExtensionConfig = {
@@ -84,6 +82,7 @@ class VortexScansExtension extends MangaReaderExtension {
       version: '1.0.0',
       description: 'Vortex Scans extension - Read Comics, manga, manhua, manhwa',
       author: 'wzread',
+      icon: './extension_icon.png',
     };
     super(extConfig, mangaReaderConfig, mangaReaderConfig.userAgent || '');
     this.config = mangaReaderConfig;
@@ -98,15 +97,8 @@ class VortexScansExtension extends MangaReaderExtension {
     this.client.setChapterImages(this.getChapterImages.bind(this));
   }
 
-  private async fetchHtml(url: string, userAgent: string): Promise<string> {
-    const ua = userAgent || this.defaultUA;
-    const res = await fetch(url, { headers: { 'User-Agent': ua } });
-    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-    return res.text();
-  }
-
   async search(query: string, userAgent: string) {
-    const url = this.config.searchUrl(query);
+    const url = this.config.searchUrl!(query);
     const data = await fetchJson(url, userAgent);
     const results = (data.posts || []).map(parsePostToSearchResult);
     return { data: results, total: data.totalCount || 0, page: 1, per_page: results.length, has_more: false };
@@ -158,7 +150,7 @@ class VortexScansExtension extends MangaReaderExtension {
   }
 
   async mangaInfo(identifier: string, userAgent: string) {
-    const url = this.config.mangaUrl(identifier);
+    const url = this.config.mangaUrl!(identifier);
     const html = await this.fetchHtml(url, userAgent);
     return this.parseMangaInfoFromHtml(html, identifier);
   }
@@ -234,7 +226,7 @@ class VortexScansExtension extends MangaReaderExtension {
 
   async getChapterImages(id: string, userAgent: string, chapter = 'chapter-1', page = 1, perPage = 5) {
     const chapterNum = chapter.replace('chapter-', '');
-    const url = this.config.chapterUrl(id, chapterNum);
+    const url = this.config.chapterUrl!(id, chapterNum);
     try {
       const html = await this.fetchHtml(url, userAgent);
       const images: string[] = [];
@@ -274,6 +266,7 @@ const extConfig: ExtensionConfig = {
   version: '1.0.0',
   description: 'Vortex Scans extension - Read Comics, manga, manhua, manhwa',
   author: 'wzread',
+  icon: './extension_icon.png',
 };
 
 const extension = new VortexScansExtension();

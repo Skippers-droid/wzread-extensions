@@ -26,9 +26,9 @@ export interface MangaReaderConfig {
 }
 
 export class MangaReaderExtension {
-  private client: ExtensionClient;
-  private config: MangaReaderConfig;
-  private defaultUA: string;
+  protected client: ExtensionClient;
+  protected config: MangaReaderConfig;
+  protected defaultUA: string;
 
   constructor(extConfig: ExtensionConfig, mangaReaderConfig: MangaReaderConfig, defaultUA = '') {
     this.config = mangaReaderConfig;
@@ -49,7 +49,7 @@ export class MangaReaderExtension {
     this.client.setNovelInfo(this.mangaInfo.bind(this));
   }
 
-  private async fetchHtml(url: string, userAgent: string): Promise<string> {
+  protected async fetchHtml(url: string, userAgent: string): Promise<string> {
     const ua = userAgent || this.defaultUA;
     const res = await fetch(url, {
       headers: { 'User-Agent': ua },
@@ -71,7 +71,7 @@ export class MangaReaderExtension {
     });
   }
 
-  private parseCard(html: string, cardClass: string): SearchResult[] {
+  protected parseCard(html: string, cardClass: string): SearchResult[] {
     const cls = cardClass.replace(/[.\\+*?[^\]$(){}=!<>|:-]/g, '\\$&');
     const re = new RegExp(
       `<div class="${cls}">[\\s\\S]*?<a href="([^"]+)" title="([^"]+)">[\\s\\S]*?<img[^>]*src="([^"]+)"[^>]*>[\\s\\S]*?<div class="tt">([^<]+)</div>[\\s\\S]*?<span class="type ([^"]+)"></span>`,

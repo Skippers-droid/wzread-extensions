@@ -4,48 +4,56 @@
       "id": "asurascans",
       "name": "asurascans",
       "version": "1.0.0",
-      "has_novels": true
+      "has_novels": true,
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/asurascans/icon.png",
+      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/asurascans/icon.png"
     },
     {
       "id": "kingofshojo",
       "name": "kingofshojo",
       "version": "1.0.0",
       "has_novels": false,
-      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/kingofshojo/cover.png"
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/kingofshojo/icon.png",
+      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/kingofshojo/icon.png"
     },
     {
       "id": "qimanga",
       "name": "qimanga",
       "version": "2.0.1",
       "has_novels": false,
-      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/qimanga/cover.png"
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/qimanga/icon.png",
+      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/qimanga/icon.png"
     },
     {
       "id": "roliascan",
       "name": "roliascan",
       "version": "1.0.0",
       "has_novels": false,
-      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/roliascan/cover.png"
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/roliascan/icon.png",
+      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/roliascan/icon.png"
     },
     {
       "id": "thunderscans",
       "name": "thunderscans",
       "version": "1.0.0",
       "has_novels": false,
-      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/thunderscans/cover.png"
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/thunderscans/icon.png",
+      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/thunderscans/icon.png"
     },
     {
       "id": "vortexscans",
       "name": "vortexscans",
       "version": "1.0.0",
       "has_novels": false,
-      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/vortexscans/cover.png"
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/vortexscans/icon.png",
+      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/vortexscans/icon.png"
     },
     {
       "id": "webtoon",
       "name": "webtoon",
       "version": "1.0.0",
       "has_novels": false,
+      "cover": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/webtoon/icon.png",
       "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/webtoon/icon.png"
     }
   ]

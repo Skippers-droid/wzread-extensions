@@ -99,14 +99,16 @@ function summarize(value) {
 }
 
 function bundledScriptFor(root, id) {
-  const direct = path.join(root, 'bundled-extensions', id, `${id}.cjs`);
-  if (fs.existsSync(direct)) return direct;
   const dir = path.join(root, 'bundled-extensions', id);
+  const indexCjs = path.join(dir, 'index.cjs');
+  if (fs.existsSync(indexCjs)) return indexCjs;
+  const direct = path.join(dir, `${id}.cjs`);
+  if (fs.existsSync(direct)) return direct;
   if (fs.existsSync(dir)) {
     const cjs = fs.readdirSync(dir).find((n) => n.endsWith('.cjs'));
     if (cjs) return path.join(dir, cjs);
   }
-  return direct;
+  return indexCjs;
 }
 
 function listBundled(root) {

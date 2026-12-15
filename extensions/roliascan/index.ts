@@ -26,7 +26,6 @@ const config: ExtensionConfig = {
   version: '1.0.0',
   description: 'Roliascan extension - Read comics from Roliascan',
   author: 'wzread',
-  cover: './extension_cover.png',
   icon: './extension_icon.png',
 };
 

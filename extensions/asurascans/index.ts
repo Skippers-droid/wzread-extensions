@@ -33,8 +33,7 @@ const config: ExtensionConfig = {
   version: '1.0.0',
   description: 'Asura Scans extension - Read comics and novels from Asura Scans',
   author: 'wzread',
-  cover: './extension_cover.png',
-  icon: './extension_icon.png',
+  icon: './extension_icon.webp',
   has_novels: true,
 };
 
