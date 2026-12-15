@@ -78,10 +78,11 @@ function hashFile(filePath) {
   });
 }
 
-async function extensionSourceHash(extensionPath) {
+async function extensionSourceHash(extensionPath, libHash = '') {
   const indexTs = path.join(extensionPath, 'index.ts');
   const hash = crypto.createHash('sha256');
   if (fs.existsSync(indexTs)) hash.update(await hashFile(indexTs));
+  if (libHash) hash.update(libHash);
   return hash.digest('hex');
 }
 
@@ -287,6 +288,10 @@ async function stageExtension(extDir, id, config, bundledJS) {
 function publishResults(results, outputDir) {
   if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
   for (const ext of results) {
+    if (ext.changed === false) {
+      try { fs.rmSync(ext.stagingDir, { recursive: true, force: true }); } catch {}
+      continue;
+    }
     const extOutputDir = path.join(outputDir, ext.name);
     if (fs.existsSync(extOutputDir)) fs.rmSync(extOutputDir, { recursive: true, force: true });
     fs.mkdirSync(extOutputDir, { recursive: true });
@@ -375,6 +380,16 @@ async function buildMode(config) {
     }
   }
 
+  let libHash = '';
+  if (fs.existsSync(extLibDir)) {
+    const lh = crypto.createHash('sha256');
+    for (const n of ['lib.ts', 'mangareader.ts', 'index.ts']) {
+      const p = path.join(extLibDir, n);
+      if (fs.existsSync(p)) lh.update(await hashFile(p));
+    }
+    libHash = lh.digest('hex');
+  }
+
   const state = loadBuildState(statePath);
   const results = [];
   let successCount = 0, failCount = 0, skippedCount = 0;
@@ -385,7 +400,7 @@ async function buildMode(config) {
 
     if (skipUnchanged) {
       try {
-        const currentHash = await extensionSourceHash(extDir);
+        const currentHash = await extensionSourceHash(extDir, libHash);
         const prev = state[id];
         if (prev && prev.sourceHash === currentHash) {
           const jsPath = path.join(outputDir, id, nameJS);
@@ -394,6 +409,7 @@ async function buildMode(config) {
             skippedCount++;
             const existingJS = fs.readFileSync(jsPath, 'utf-8');
             const result = await stageExtension(extDir, id, config, existingJS);
+            result.changed = false;
             results.push(result); successCount++;
             continue;
           }
@@ -411,9 +427,10 @@ async function buildMode(config) {
         fs.writeFileSync(jsOutput, bundledJS);
 
         const result = await stageExtension(extDir, id, config, bundledJS);
+        result.changed = true;
         results.push(result); successCount++;
 
-        try { state[id] = { sourceHash: await extensionSourceHash(extDir), jsHash: await hashFileSync(jsOutput), builtAt: new Date().toISOString() }; } catch {}
+        try { state[id] = { sourceHash: await extensionSourceHash(extDir, libHash), jsHash: await hashFileSync(jsOutput), builtAt: new Date().toISOString() }; } catch {}
         try { fs.rmSync(stagingDir, { recursive: true, force: true }); } catch {}
       } catch (error) {
         console.error(`  ✗ Failed to bundle ${id}:`, error.message);

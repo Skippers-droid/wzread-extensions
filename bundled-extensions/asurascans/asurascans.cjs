@@ -786,6 +786,14 @@ async function fetchComicsHome(userAgent, page) {
 async function getPopular(userAgent, page = 1, isNovel = false) {
     const currentPage = normalizePage(page);
     const html = await fetchComicsHome(userAgent, currentPage);
+    if (isNovel) {
+        const novelProps = findIsland(html, 'TrendingSection', (p) => String(p.title || '').toLowerCase().includes('novel')) ||
+            findIsland(html, 'TrendingSection', (p) => Array.isArray(p.items) && String(p.items[0]?.public_url || '').startsWith('/novels/'));
+        const novelItems = Array.isArray(novelProps?.items) ? novelProps.items.map(toNovelResult) : [];
+        if (novelItems.length > 0)
+            return paginate(deduplicateResults(novelItems), currentPage, PER_PAGE);
+        return fetchNovelSeriesPage(userAgent, '', currentPage);
+    }
     const props = findIsland(html, 'TrendingSection', (p) => p.title === 'Trending Comics') ||
         findIsland(html, 'TrendingSection', (p) => Array.isArray(p.items) && String(p.items[0]?.public_url || '').startsWith('/comics/'));
     const items = Array.isArray(props?.items)
@@ -795,6 +803,8 @@ async function getPopular(userAgent, page = 1, isNovel = false) {
 }
 async function getLatest(userAgent, page = 1, isNovel = false) {
     const currentPage = normalizePage(page);
+    if (isNovel)
+        return fetchNovelSeriesPage(userAgent, '', currentPage);
     const html = await fetchComicsHome(userAgent, currentPage);
     const props = findIsland(html, 'LatestUpdates');
     let items = [];
@@ -821,6 +831,18 @@ async function getLatest(userAgent, page = 1, isNovel = false) {
 }
 async function getPagination(userAgent, page = 1, isNovel = false) {
     const currentPage = normalizePage(page);
+    if (isNovel) {
+        try {
+            const novelsHtml = await fetchHtml(`${SITE_URL}/novels`, userAgent);
+            const sidebar = findIsland(novelsHtml, 'PopularSidebar');
+            const novelItems = Array.isArray(sidebar?.items) ? sidebar.items.map(toNovelResult) : [];
+            if (novelItems.length > 0)
+                return paginate(deduplicateResults(novelItems), currentPage, PER_PAGE);
+        }
+        catch {
+        }
+        return fetchNovelSeriesPage(userAgent, '', currentPage);
+    }
     const html = await fetchComicsHome(userAgent, currentPage);
     const props = findIsland(html, 'PopularSidebar');
     const items = Array.isArray(props?.items)
@@ -844,13 +866,14 @@ async function searchComics(query, userAgent) {
         has_more: items.length < total,
     };
 }
-async function searchNovels(query, userAgent) {
+async function fetchNovelSeriesPage(userAgent, search, page) {
     const params = new URLSearchParams({
-        search: query,
         sort: 'update',
         limit: String(PER_PAGE),
-        offset: '0',
+        offset: String((page - 1) * PER_PAGE),
     });
+    if (search)
+        params.set('search', search);
     const url = `${API_URL}/novel-series?${params.toString()}`;
     const data = await fetchJson(url, userAgent);
     const items = Array.isArray(data?.data) ? data.data.map(toNovelResult) : [];
@@ -858,10 +881,13 @@ async function searchNovels(query, userAgent) {
     return {
         data: deduplicateResults(items),
         total,
-        page: 1,
-        per_page: items.length,
-        has_more: items.length < total,
+        page,
+        per_page: PER_PAGE,
+        has_more: (page - 1) * PER_PAGE + items.length < total,
     };
+}
+async function searchNovels(query, userAgent) {
+    return fetchNovelSeriesPage(userAgent, query, 1);
 }
 async function search(query, userAgent, isNovel = false) {
     if (isNovel)
@@ -879,10 +905,12 @@ function normalizeGenreSlug(filter) {
 async function getFiltered(filter, userAgent, page = 1, isNovel = false) {
     const currentPage = normalizePage(page);
     const genre = normalizeGenreSlug(filter);
-    const url = `${SITE_URL}/browse/comics?genres=${encodeURIComponent(genre)}`;
+    const url = isNovel
+        ? `${SITE_URL}/browse/novels?genres=${encodeURIComponent(genre)}`
+        : `${SITE_URL}/browse/comics?genres=${encodeURIComponent(genre)}`;
     try {
         const html = await fetchHtml(url, userAgent);
-        return paginate(deduplicateResults(parseGenericCards(html, 'comic')), currentPage, PER_PAGE);
+        return paginate(deduplicateResults(parseGenericCards(html, isNovel ? 'novel' : 'comic')), currentPage, PER_PAGE);
     }
     catch (err) {
         if (isNotFound(err)) {
