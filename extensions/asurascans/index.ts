@@ -610,6 +610,7 @@ function parseComicChapterAnchors(html: string, slug: string): ChapterInfo[] {
       title: titleMatch?.[1]?.trim() || `Chapter ${number}`,
       date: '',
       url: chapterPageUrl('comic', slug, String(number)),
+      is_locked: false,
     });
   }
   chapters.sort((a, b) => a.number - b.number);
@@ -674,6 +675,7 @@ async function comicMangaInfo(slug: string, userAgent: string): Promise<MangaInf
         title: chapter?.title ? String(chapter.title) : `Chapter ${number}`,
         date: chapter?.published_at ? String(chapter.published_at).slice(0, 10) : '',
         url: chapterPageUrl('comic', slug, String(number)),
+        is_locked: chapter?.free === false,
       });
     }
     chapters.sort((a, b) => a.number - b.number);
@@ -788,6 +790,7 @@ async function novelMangaInfo(slug: string, userAgent: string): Promise<NovelInf
         title: chapter?.title ? String(chapter.title) : `Chapter ${number}`,
         date: chapter?.date ? String(chapter.date) : '',
         url: chapterPageUrl('novel', slug, String(number)),
+        is_locked: chapter?.free === false,
       });
     }
     chapters.sort((a, b) => a.number - b.number);

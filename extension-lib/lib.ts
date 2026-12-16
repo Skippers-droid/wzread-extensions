@@ -27,6 +27,7 @@ export interface ChapterInfo {
   title: string;
   date: string;
   url: string;
+  is_locked?: boolean;
 }
 
 export interface MangaInfo {

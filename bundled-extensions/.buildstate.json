@@ -1,37 +1,37 @@
 {
   "asurascans": {
-    "sourceHash": "92b70032f71d9f8c8c7d159444faab07d6369967451b40e67ef2e10efa971bbe",
-    "jsHash": "7ab50d1e1cf56b12511e821e46a7526212c05e4f050858fa360050b4f3501a63",
-    "builtAt": "2026-12-15T16:16:32.891Z"
+    "sourceHash": "f83a1d0f83184c3e84d4ef1f1190dc40bf3e211bda83c5553ae0e31b9747da2a",
+    "jsHash": "9b819c1079eacb2370e432b6864c15fe91397c901a552bb972f394cf08e82609",
+    "builtAt": "2026-12-16T08:52:44.908Z"
   },
   "kingofshojo": {
-    "sourceHash": "bb1d455e555ef416ccfc957f79f2caa1c1485e3ad394c7ed915f64b7e67387e0",
+    "sourceHash": "217995007c00ae296a4a0c4155e48807dc31a70987b601b8ad85a954212a4df2",
     "jsHash": "c6831335f327a1cc1c32661c360740804f658dfe5e47f8731eb939b6ab24cc23",
-    "builtAt": "2026-12-15T16:16:32.958Z"
+    "builtAt": "2026-12-16T08:52:44.953Z"
   },
   "qimanga": {
-    "sourceHash": "4f551846ceea18f05f1f0f5057253a03419f9934119e8c05529dd87e8b4bac67",
+    "sourceHash": "0e7d09236f80b6d720321433a4b347f4b89321ab820268c3414698be586b5aa3",
     "jsHash": "4a0ff00f650e247b93d5b48f163d44dddc37508df7bfe11d337527140490774a",
-    "builtAt": "2026-12-15T16:16:33.042Z"
+    "builtAt": "2026-12-16T08:52:45.006Z"
   },
   "roliascan": {
-    "sourceHash": "230e793da56aa2c535660364cb2cb9ed4dcef3a5f9963d1e940a5554fde36ea5",
+    "sourceHash": "28a2097835185837490d64c093cdff5ffe660b9046f552df15d2491bc6d83ad7",
     "jsHash": "9a5bef1b98d66d589ab5157f4ed5672f67fda4536a4d039c353c0139e637baed",
-    "builtAt": "2026-12-15T16:16:33.154Z"
+    "builtAt": "2026-12-16T08:52:45.073Z"
   },
   "thunderscans": {
-    "sourceHash": "e9850788a24f69f3d87dfa50d22d84878a743cb18c5106823c3bf9dfe759445e",
+    "sourceHash": "299aeb9d6d3c7998f61f1c4de844fa37d843826d705304766bf51b0b5fbcc97b",
     "jsHash": "43b9a3b2f0a0172f834cda7a280ba68414736657738d8c3df713a9c8d67a836a",
-    "builtAt": "2026-12-15T16:16:33.252Z"
+    "builtAt": "2026-12-16T08:52:45.156Z"
   },
   "vortexscans": {
-    "sourceHash": "e83753150595e0e344cbd9abf1a43abba2a348e37dcfeb11aa44d383934e1f10",
+    "sourceHash": "e59ec54e1cce0c6e2a6e7071dea6046feefe6e3f5bc240c79da680451508c2fc",
     "jsHash": "964dd579853b61e0f7630c2458b90525af2be4c5309927e94d89314ab1e826c9",
-    "builtAt": "2026-12-15T16:16:33.330Z"
+    "builtAt": "2026-12-16T08:52:45.210Z"
   },
   "webtoon": {
-    "sourceHash": "15670f432f3562b0ec2034872feaa60be783ec81f8372a4dd75a52ff8a2f647b",
+    "sourceHash": "e01b0fc55e3d2bbd26dfd1dfe05e1ddce0a065ca1674ffa13b2c4788c960cc07",
     "jsHash": "d8e9c06205f3f0d6a30c78f40b0483f15d28033d9085a6fa3e721ea777d20eba",
-    "builtAt": "2026-12-15T16:16:33.455Z"
+    "builtAt": "2026-12-16T08:52:45.296Z"
   }
 }
