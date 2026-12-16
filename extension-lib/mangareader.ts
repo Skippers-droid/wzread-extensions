@@ -46,7 +46,6 @@ export class MangaReaderExtension {
     this.client.setMangaInfo(this.mangaInfo.bind(this));
     this.client.setChapterImages(this.getChapterImages.bind(this));
     
-    this.client.setNovelInfo(this.mangaInfo.bind(this));
   }
 
   protected async fetchHtml(url: string, userAgent: string): Promise<string> {

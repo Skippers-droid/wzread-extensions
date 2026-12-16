@@ -2,6 +2,16 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const http = require('http');
+const https = require('https');
+
+const KIND_DIRS = ['comic', 'novel', 'anime'];
+
+function kindOfExtDir(extensionsDir, extDir) {
+  const rel = path.relative(path.resolve(extensionsDir), path.resolve(extDir));
+  const first = rel.split(path.sep)[0];
+  return KIND_DIRS.includes(first) ? first : 'comic';
+}
 const ts = require('typescript');
 
 const MANIFEST_NAME = 'wzread.mf.json';
@@ -130,6 +140,7 @@ function compileExtensionLib(extLibDir) {
     'for (const _key of Object.keys(exports)) { globalThis[_key] = exports[_key]; }\n';
 
   const mrPath = path.join(extLibDir, 'mangareader.ts');
+  const animePath = path.join(extLibDir, 'anime.ts');
   let mrJS = '';
   if (fs.existsSync(mrPath)) {
     const mrSource = fs.readFileSync(mrPath, 'utf-8');
@@ -161,7 +172,38 @@ function compileExtensionLib(extLibDir) {
       'for (const _key of Object.keys(exports)) { globalThis[_key] = exports[_key]; }\n';
   }
 
-  return libJS + mrJS;
+  let animeJS = '';
+  if (fs.existsSync(animePath)) {
+    const animeSource = fs.readFileSync(animePath, 'utf-8');
+    const { source: animeStripped } = stripInlineImports(animeSource, animePath);
+    const animeResult = ts.transpileModule(animeStripped, {
+      compilerOptions: {
+        target: ts.ScriptTarget.ES2020,
+        module: ts.ModuleKind.CommonJS,
+        lib: ['ES2020', 'DOM'],
+        strict: true,
+        esModuleInterop: true,
+        skipLibCheck: true,
+        forceConsistentCasingInFileNames: true,
+        declaration: false,
+        sourceMap: false,
+      },
+      fileName: 'extension-lib/anime.ts',
+      reportDiagnostics: true,
+    });
+    if (animeResult.diagnostics && animeResult.diagnostics.length > 0) {
+      const errors = animeResult.diagnostics.map(d => {
+        const msg = ts.flattenDiagnosticMessageText(d.messageText, ' ');
+        return `extension-lib/anime.ts(${d.start},${d.length}): error TS${d.code}: ${msg}`;
+      }).join('\n');
+      throw new Error(`extension-lib/anime.ts compilation errors:\n${errors}`);
+    }
+    animeJS = '\n' + animeResult.outputText +
+      '\n// Expose anime exports globally for bundled extensions\n' +
+      'for (const _key of Object.keys(exports)) { globalThis[_key] = exports[_key]; }\n';
+  }
+
+  return libJS + mrJS + animeJS;
 }
 
 function stripInlineImports(source, fileName) {
@@ -175,9 +217,12 @@ function stripInlineImports(source, fileName) {
       if (ts.isStringLiteral(spec)) {
         const val = spec.text;
         if (val === '@extension-lib' ||
-            val === '../../extension-lib/index' ||
-            val === '../../extension-lib/mangareader' ||
+            /(?:^|\/)extension-lib(?:\/|$)/.test(val) ||
             val === './index' ||
+            val === './lib' ||
+            val === './mangareader' ||
+            val === './anime' ||
+            val.startsWith('extension-lib/') ||
             val === 'node-fetch') {
           strippedImports.add(val);
           return undefined; 
@@ -235,9 +280,9 @@ function bundleExtensionJs(extDir, id, libJS) {
   return `// ===== @extension-lib =====\n${libJS}\n\n// ===== Extension: ${id} =====\n${extJS}`;
 }
 
-async function stageExtension(extDir, id, config, bundledJS) {
+async function stageExtension(extDir, id, config, bundledJS, kind = 'comic') {
   const nameJS = jsName(id);
-  const stagingDir = path.join(os.tmpdir(), 'extension-staging', id);
+  const stagingDir = path.join(os.tmpdir(), 'extension-staging', `${kind}-${id}`);
   if (fs.existsSync(stagingDir)) fs.rmSync(stagingDir, { recursive: true, force: true });
   fs.mkdirSync(stagingDir, { recursive: true });
 
@@ -246,16 +291,10 @@ async function stageExtension(extDir, id, config, bundledJS) {
     fs.chmodSync(path.join(stagingDir, nameJS), 0o644);
   }
 
-  let hasNovels = false;
-  try {
-    const indexTsPath = path.join(extDir, 'index.ts');
-    if (fs.existsSync(indexTsPath)) hasNovels = /has_novels\s*:\s*true/.test(fs.readFileSync(indexTsPath, 'utf-8'));
-  } catch {}
-
   const metaData = {
     id, name: id, version: extractExtensionVersion(extDir),
     bundled: true, bundledAt: new Date().toISOString(),
-    has_novels: hasNovels,
+    kind,
   };
 
   const candidates = [
@@ -275,14 +314,14 @@ async function stageExtension(extDir, id, config, bundledJS) {
     const destPath = path.join(stagingDir, destName);
     fs.copyFileSync(candidate, destPath);
     const coverUrl = config.githubRepo
-      ? `${config.githubRepo}/bundled-extensions/${id}/${destName}`
-      : `./${id}/${destName}`;
+      ? `${config.githubRepo}/bundled-extensions/${kind}/${id}/${destName}`
+      : `./${kind}/${id}/${destName}`;
     metaData[key] = coverUrl;
     log(`    ✓ ${key} image found`, 'success');
   }
 
   log(`    ✓ ${id} staged successfully`, 'success');
-  return { name: id, stagingDir, metaData, coverUrl: metaData.cover || null, iconUrl: metaData.icon || null };
+  return { name: id, kind, stagingDir, metaData, coverUrl: metaData.cover || null, iconUrl: metaData.icon || null };
 }
 
 function publishResults(results, outputDir) {
@@ -292,7 +331,7 @@ function publishResults(results, outputDir) {
       try { fs.rmSync(ext.stagingDir, { recursive: true, force: true }); } catch {}
       continue;
     }
-    const extOutputDir = path.join(outputDir, ext.name);
+    const extOutputDir = path.join(outputDir, ext.kind || 'comic', ext.name);
     if (fs.existsSync(extOutputDir)) fs.rmSync(extOutputDir, { recursive: true, force: true });
     fs.mkdirSync(extOutputDir, { recursive: true });
     const items = fs.readdirSync(ext.stagingDir);
@@ -324,7 +363,8 @@ function writeManifest(outputDir, extensions, config) {
       id: ext.id, name: ext.name, version: ext.version,
       description: ext.description,
       author: ext.author,
-      has_novels: ext.has_novels ?? false,
+      kind: ext.kind ?? 'comic',
+      scriptPath: `${ext.kind ?? 'comic'}/${ext.id}/index.cjs`,
       ...(ext.icon ? { icon: ext.icon } : {}),
     })),
   };
@@ -334,23 +374,32 @@ function writeManifest(outputDir, extensions, config) {
 }
 
 function listValidExtensions(extensionsDir, members) {
-  const items = fs.readdirSync(extensionsDir);
-  const dirs = items.filter((item) => fs.statSync(path.join(extensionsDir, item)).isDirectory());
   const memberSet = new Set(members);
   const valid = [];
-  for (const dir of dirs) {
-    const extDir = path.join(extensionsDir, dir);
+  const consider = (extDir, dir, kind) => {
     const indexTs = path.join(extDir, 'index.ts');
-    if (!fs.existsSync(indexTs)) { log(`Skipping ${dir}: index.ts not found`); continue; }
+    if (!fs.existsSync(indexTs)) { log(`Skipping ${kind}/${dir}: index.ts not found`); return; }
     if (members.length) {
-      const memberName = `${path.basename(extensionsDir)}/${dir}`;
-      if (!memberSet.has(dir) && !memberSet.has(memberName)) continue;
+      const memberName = `${kind}/${dir}`;
+      if (!memberSet.has(dir) && !memberSet.has(memberName)) return;
     }
     valid.push(extDir);
+  };
+
+  for (const kind of KIND_DIRS) {
+    const kindDir = path.join(extensionsDir, kind);
+    if (!fs.existsSync(kindDir)) continue;
+    const dirs = fs.readdirSync(kindDir).filter((item) => fs.statSync(path.join(kindDir, item)).isDirectory());
+    for (const dir of dirs) consider(path.join(kindDir, dir), dir, kind);
+  }
+
+  // Flat fallback for legacy layouts without kind folders.
+  if (valid.length === 0 && fs.existsSync(extensionsDir)) {
+    const dirs = fs.readdirSync(extensionsDir).filter((item) => fs.statSync(path.join(extensionsDir, item)).isDirectory() && !KIND_DIRS.includes(item));
+    for (const dir of dirs) consider(path.join(extensionsDir, dir), dir, 'comic');
   }
   return valid;
 }
-
 async function buildMode(config) {
   const extensionsDir = path.resolve(config.extensionsDir);
   const outputDir = path.resolve(config.outputDir);
@@ -382,7 +431,7 @@ async function buildMode(config) {
   let libHash = '';
   if (fs.existsSync(extLibDir)) {
     const lh = crypto.createHash('sha256');
-    for (const n of ['lib.ts', 'mangareader.ts', 'index.ts']) {
+    for (const n of ['lib.ts', 'mangareader.ts', 'anime.ts', 'index.ts']) {
       const p = path.join(extLibDir, n);
       if (fs.existsSync(p)) lh.update(await hashFile(p));
     }
@@ -395,19 +444,21 @@ async function buildMode(config) {
 
   for (const extDir of candidates) {
     const id = path.basename(extDir);
+    const kind = kindOfExtDir(extensionsDir, extDir);
+    const stateKey = `${kind}/${id}`;
     const nameJS = jsName(id);
 
     if (skipUnchanged) {
       try {
         const currentHash = await extensionSourceHash(extDir, libHash);
-        const prev = state[id];
+        const prev = state[stateKey];
         if (prev && prev.sourceHash === currentHash) {
-          const jsPath = path.join(outputDir, id, nameJS);
+          const jsPath = path.join(outputDir, kind, id, nameJS);
           if (fs.existsSync(jsPath)) {
             log(`  ⏭ ${id}: source unchanged, re-staging only`, 'debug');
             skippedCount++;
             const existingJS = fs.readFileSync(jsPath, 'utf-8');
-            const result = await stageExtension(extDir, id, config, existingJS);
+            const result = await stageExtension(extDir, id, config, existingJS, kind);
             result.changed = false;
             results.push(result); successCount++;
             continue;
@@ -425,11 +476,11 @@ async function buildMode(config) {
         const jsOutput = path.join(stagingDir, nameJS);
         fs.writeFileSync(jsOutput, bundledJS);
 
-        const result = await stageExtension(extDir, id, config, bundledJS);
+        const result = await stageExtension(extDir, id, config, bundledJS, kind);
         result.changed = true;
         results.push(result); successCount++;
 
-        try { state[id] = { sourceHash: await extensionSourceHash(extDir, libHash), jsHash: await hashFileSync(jsOutput), builtAt: new Date().toISOString() }; } catch {}
+        try { state[stateKey] = { sourceHash: await extensionSourceHash(extDir, libHash), jsHash: await hashFileSync(jsOutput), builtAt: new Date().toISOString() }; } catch {}
         try { fs.rmSync(stagingDir, { recursive: true, force: true }); } catch {}
       } catch (error) {
         console.error(`  ✗ Failed to bundle ${id}:`, error.message);
@@ -450,7 +501,7 @@ async function buildMode(config) {
   const manifestExts = results.map((ext) => ({
     id: ext.name, name: ext.metaData.name, version: ext.metaData.version,
     description: ext.metaData.description, author: ext.metaData.author,
-    has_novels: ext.metaData.has_novels ?? false,
+    kind: ext.metaData.kind ?? ext.kind ?? 'comic',
     cover: ext.metaData.cover, icon: ext.metaData.icon,
   }));
   const manifestPath = writeManifest(outputDir, manifestExts, config);
@@ -479,10 +530,11 @@ async function assembleMode(config) {
     const batch = candidates.slice(i, i + concurrency);
     await Promise.all(batch.map(async (extDir) => {
       const id = path.basename(extDir);
+      const kind = kindOfExtDir(extensionsDir, extDir);
       const nameJS = jsName(id);
-      const sourceJS = path.join(binariesDir, id, nameJS);
+      const sourceJS = path.join(binariesDir, kind, id, nameJS);
       if (!fs.existsSync(sourceJS)) { console.error(`  ✗ Pre-built JS not found: ${sourceJS}`); failCount++; return; }
-      try { const result = await stageExtension(extDir, id, config, sourceJS); results.push(result); successCount++; }
+      try { const result = await stageExtension(extDir, id, config, sourceJS, kind); results.push(result); successCount++; }
       catch (error) { console.error(`  ✗ Failed to assemble ${id}:`, error.message); failCount++; }
     }));
     console.log(`Batch ${Math.floor(i / concurrency) + 1} completed (${Math.min(i + concurrency, candidates.length)}/${candidates.length})`);
@@ -493,7 +545,7 @@ async function assembleMode(config) {
   const manifestExts = results.map((ext) => ({
     id: ext.name, name: ext.metaData.name, version: ext.metaData.version,
     description: ext.metaData.description, author: ext.metaData.author,
-    has_novels: ext.metaData.has_novels ?? false,
+    kind: ext.metaData.kind ?? ext.kind ?? 'comic',
     cover: ext.metaData.cover, icon: ext.metaData.icon,
   }));
   const manifestPath = writeManifest(outputDir, manifestExts, config);
@@ -518,16 +570,17 @@ async function downloadMode(config) {
     const batch = candidates.slice(i, i + concurrency);
     await Promise.all(batch.map(async (extDir) => {
       const id = path.basename(extDir);
+      const kind = kindOfExtDir(extensionsDir, extDir);
       const nameJS = jsName(id);
-      const extOutputDir = path.join(outputDir, id);
+      const extOutputDir = path.join(outputDir, kind, id);
       fs.mkdirSync(extOutputDir, { recursive: true });
       try {
-        const exeUrl = `${base}/bundled-extensions/${id}/${nameJS}`;
+        const exeUrl = `${base}/bundled-extensions/${kind}/${id}/${nameJS}`;
         const exeDest = path.join(extOutputDir, nameJS);
         await downloadFile(exeUrl, exeDest);
         let metaData = { id, name: id, version: extractExtensionVersion(extDir), bundled: true,
-          bundledAt: new Date().toISOString(), methods: DEFAULT_METHODS };
-        results.push({ name: id, stagingDir: extOutputDir, metaData, coverUrl: metaData.cover || null, iconUrl: metaData.icon || null });
+          bundledAt: new Date().toISOString(), kind, methods: DEFAULT_METHODS };
+        results.push({ name: id, kind, stagingDir: extOutputDir, metaData, coverUrl: metaData.cover || null, iconUrl: metaData.icon || null });
         successCount++;
       } catch (error) { console.error(`  ✗ Failed to download ${id}:`, error.message); failCount++; }
     }));
@@ -539,7 +592,7 @@ async function downloadMode(config) {
     id: ext.name, name: ext.metaData.name, version: ext.metaData.version,
     description: ext.metaData.description, author: ext.metaData.author,
     cover: ext.coverUrl, icon: ext.iconUrl,
-    has_novels: ext.metaData.has_novels ?? false,
+    kind: ext.metaData.kind ?? ext.kind ?? 'comic',
   }));
   const manifestPath = writeManifest(outputDir, manifestExts, config);
   console.log(`Manifest created: ${manifestPath}`);

@@ -4,6 +4,8 @@ export {
   ChapterInfo,
   MangaInfo,
   ChapterImages,
+  EpisodeStream,
+  EpisodeStreamsResult,
   NovelInfo,
   NovelChapterContent,
   SeriesFunc,
@@ -12,6 +14,7 @@ export {
   NovelInfoFunc,
   NovelChapterFunc,
   ChapterImagesFunc,
+  EpisodeStreamsFunc,
   GetFilteredFunc,
   GetPaginationFunc,
   ExtensionFunctions,
@@ -23,3 +26,14 @@ export {
   MangaReaderExtension,
   createMangaReaderExtension,
 } from './mangareader';
+export {
+  AnimeConfig,
+  EpisodeStream as AnimeEpisodeStream,
+  EpisodeStreamsResult as AnimeEpisodeStreamsResult,
+  decodeHtmlEntities,
+  stripTags,
+  slugFromUrl,
+  parseFlwItem,
+  parseEpisodeList,
+  parseEpisodeServers,
+} from './anime';

@@ -98,7 +98,18 @@ function summarize(value) {
   return text.length > 6000 ? text.slice(0, 6000) + '\n... (truncated)' : text;
 }
 
+const KIND_DIRS = ['comic', 'novel', 'anime'];
+
 function bundledScriptFor(root, id) {
+  if (id.includes('/')) {
+    const [kind, extId] = id.split('/');
+    const nested = path.join(root, 'bundled-extensions', kind, extId, 'index.cjs');
+    if (fs.existsSync(nested)) return nested;
+  }
+  for (const kind of KIND_DIRS) {
+    const nested = path.join(root, 'bundled-extensions', kind, id, 'index.cjs');
+    if (fs.existsSync(nested)) return nested;
+  }
   const dir = path.join(root, 'bundled-extensions', id);
   const indexCjs = path.join(dir, 'index.cjs');
   if (fs.existsSync(indexCjs)) return indexCjs;
@@ -114,10 +125,20 @@ function bundledScriptFor(root, id) {
 function listBundled(root) {
   const dir = path.join(root, 'bundled-extensions');
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => e.name)
-    .sort();
+  const names = [];
+  for (const kind of ['comic', 'novel', 'anime']) {
+    const kindDir = path.join(dir, kind);
+    if (!fs.existsSync(kindDir)) continue;
+    for (const e of fs.readdirSync(kindDir, { withFileTypes: true })) {
+      if (e.isDirectory()) names.push(`${kind}/${e.name}`);
+    }
+  }
+  if (names.length === 0) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.isDirectory()) names.push(e.name);
+    }
+  }
+  return names.sort();
 }
 
 async function main() {
@@ -190,7 +211,7 @@ async function main() {
   try {
     const info = await client.call('extension_info', []);
     if (info && typeof info === 'object') {
-      console.log(`${info.name || info.id || ''} v${info.version || '?'} has_novels=${info.has_novels === true}`);
+      console.log(`${info.name || info.id || ''} v${info.version || '?'} kind=${info.kind || 'comic'}`);
     }
   } catch (err) {
     console.log(`extension_info probe failed (continuing): ${err.message}`);
@@ -203,20 +224,19 @@ async function main() {
       buildParams: async () => [
         await promptText('Query', 'solo'),
         UA,
-        await promptBool('Is novel (is_novel)', false),
       ],
     },
     {
       name: 'getPopular',
-      buildParams: async () => [UA, await promptNumber('Page', 1), await promptBool('Is novel (is_novel)', false)],
+      buildParams: async () => [UA, await promptNumber('Page', 1), true],
     },
     {
       name: 'getLatest',
-      buildParams: async () => [UA, await promptNumber('Page', 1), await promptBool('Is novel (is_novel)', false)],
+      buildParams: async () => [UA, await promptNumber('Page', 1), true],
     },
     {
       name: 'getPagination',
-      buildParams: async () => [UA, await promptNumber('Page', 1), await promptBool('Is novel (is_novel)', false)],
+      buildParams: async () => [UA, await promptNumber('Page', 1), true],
     },
     {
       name: 'getFiltered',
@@ -224,14 +244,12 @@ async function main() {
         await promptText('Filter', 'action'),
         UA,
         await promptNumber('Page', 1),
-        await promptBool('Is novel (is_novel)', false),
       ],
     },
     {
       name: 'manga_info',
       buildParams: async () => [
         await promptText('ID', ''),
-        await promptBool('Is novel (is_novel)', false),
       ],
     },
     {
@@ -253,6 +271,10 @@ async function main() {
         await promptText('ID', ''),
         await promptText('Chapter', '1'),
       ],
+    },
+    {
+      name: 'get_episode_streams',
+      buildParams: async () => [await promptText('ID', ''), await promptText('Episode', '1')],
     },
   ];
 
