@@ -1,47 +1,52 @@
 {
   "comic/asurascans": {
-    "sourceHash": "0ae372f7badc24d09ff47bbfb7d5179c44f8da8b7f5aa4db40d50be80c5319b0",
-    "jsHash": "7cc744bb85fb1b47248d69f841207e5cb370b2075db6b177d596cb77d7407d21",
-    "builtAt": "2026-12-16T15:36:38.917Z"
+    "sourceHash": "3a463e49ac692284a5b00d6239a3e8f4200fb92321a964d86198d7ee4aaaff1e",
+    "jsHash": "f7fbd5af2da88de7befda463918d9e30ef3519efc5b58e7f26b6a7395dfa39c6",
+    "builtAt": "2026-12-17T02:35:05.048Z"
   },
   "comic/kingofshojo": {
-    "sourceHash": "2186bdd1ee6e070bb818d75031c4c94171acad725587cfcda8f87b6d5fcff103",
-    "jsHash": "0c82e877f265eaf27a5fb2104b762e5d06c7e837a6dc578f5802f1773bde2927",
-    "builtAt": "2026-12-16T13:48:26.354Z"
+    "sourceHash": "854dae6d1e503fabffd9f7976b36ca85c1ad2784ce3dba3f3b9fed41d75d2b49",
+    "jsHash": "5e204e89ea948dbee4c3dfa225296a23c10b5850bee3868f1c7e32a88e2874de",
+    "builtAt": "2026-12-17T02:35:05.116Z"
   },
   "comic/qimanga": {
-    "sourceHash": "0b9948d2d131eedfff95be115e501489d153c628b9c4ceeec6c2cdfa2102b5f6",
-    "jsHash": "30ead6d79a36ad1c9a57a2b32282917fbb36f9fa97e982f27388ed6ee8931d0d",
-    "builtAt": "2026-12-16T13:48:26.543Z"
+    "sourceHash": "939c64b7ba12371cb02e6b625a8c4149fb79eb362e48593156f9a4704215a8fc",
+    "jsHash": "2fa7db6d520a662f98338a4ba1ae1f026b8bce41182d2b456eabedbcd4d5bb95",
+    "builtAt": "2026-12-17T02:35:05.196Z"
   },
   "comic/roliascan": {
-    "sourceHash": "27c322f7c047ef113185cfe4f6269c084074c06a5625857c24ccb8321379c50d",
-    "jsHash": "e774dd6512aaf5cc2fc30b04eb07dbdf4876c49ba2c157c8c2265020076551e4",
-    "builtAt": "2026-12-16T13:48:26.777Z"
+    "sourceHash": "bf3cb51c99a1a3a062c61d96c72734fcd25d2ae0066648a1519b81e4e305de5e",
+    "jsHash": "ef2b0d1f31cbc0c31d8482bc8e432b4627831787e8aec7c75ac272326468ebec",
+    "builtAt": "2026-12-17T02:35:05.293Z"
   },
   "comic/thunderscans": {
-    "sourceHash": "894a66cac74e8e1eeb8606ca363e8a52abd422eb895ba74e77680ab1c11c8db8",
-    "jsHash": "4b58807984d81086a5e16dda247973e60f86f618a384a035308538775cf51f2d",
-    "builtAt": "2026-12-16T13:48:27.063Z"
+    "sourceHash": "5d3b30544177867616e909d227fd1a7ac81c64e23874fbb42efd03d19359c889",
+    "jsHash": "9471c18d267c32cd0d96c2cd4912768d3665d6ce897203de88b75622e2074fa9",
+    "builtAt": "2026-12-17T02:35:05.404Z"
   },
   "comic/vortexscans": {
-    "sourceHash": "7726eae1d5a29e865fd50916fb48194a4d3ca312a8ff2c337a67ee9e4bc535e0",
-    "jsHash": "5f388781e8d8fc0c86645ee5a8ffd4ef36a3514a56b65531c5c5267992993850",
-    "builtAt": "2026-12-16T13:48:27.246Z"
+    "sourceHash": "76401f6ed6a17df541bc430624b9930b4dddb31ffee9bad74e4aacaf440be83c",
+    "jsHash": "5b0e420a99216e7d89994b0941d5aafe1a37291d6963988307cacdc0c92f6173",
+    "builtAt": "2026-12-17T02:35:05.500Z"
   },
   "comic/webtoon": {
-    "sourceHash": "2f2326afeb2ba78fb037154db624563e1d9851b1d2844f3f8e11b38bcb1e0874",
-    "jsHash": "6bf15c8684054bac82fbe89cc7e84fc4f6e377e92874aed70b1232c700022292",
-    "builtAt": "2026-12-16T13:48:27.481Z"
+    "sourceHash": "c5c78e2d1a024af8838b0cd6380cbd13e133431a10b8ee690538323eb5a800f9",
+    "jsHash": "27282f482a5b116265aa27268087094f71f3c4e65d425176e9eeb3add9e1784e",
+    "builtAt": "2026-12-17T02:35:05.657Z"
   },
   "novel/asurascans-novel": {
-    "sourceHash": "ee5e1b80589f5e3f11de5a7035d54a0ac3563aba3c8a2241f18daabeac14bd6a",
-    "jsHash": "b9f2076cd9682fb36d26ec79067d0829ec0a2b9ded1dcc658f6de65c56ce0c4a",
-    "builtAt": "2026-12-16T13:48:27.675Z"
+    "sourceHash": "db6c5a54939c10d598351dc730fd67db82bf65886c074cb5feec5a31a8a70233",
+    "jsHash": "8aac6dc21045e77e9124aaff683a37d30359e6431c0e15d4fb08a37ce98c8842",
+    "builtAt": "2026-12-17T02:35:05.764Z"
   },
   "anime/aniwatch": {
-    "sourceHash": "fa95ee2b4a0dfcc86493e325d83229ed9489ebd9732da5dc2714958f5f457cb0",
-    "jsHash": "7ed36ca72c50b99cc8e26805a8afca954d8f8ad2476293385b79d7efd64c4442",
-    "builtAt": "2026-12-16T13:48:27.773Z"
+    "sourceHash": "294e3566f97f1c40b68636b8d3c19c51ed81fc97d4e205316be26de29eba581f",
+    "jsHash": "1841abf7c94a351e6931a6e9d3017c106d1fd149c00a189de8f0e8f6057f72b5",
+    "builtAt": "2026-12-17T02:35:05.895Z"
+  },
+  "anime/anidream": {
+    "sourceHash": "511008659100da2477e0c5198ff0e8c53fa8917bfa921d207a3faa41190f2b4e",
+    "jsHash": "a97e7ad964fafeb1f5d2136b156ad0eb58dd9ebd78f19f9637efce1857e79edf",
+    "builtAt": "2026-12-17T02:35:05.830Z"
   }
 }

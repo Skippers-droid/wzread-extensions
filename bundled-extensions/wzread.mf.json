@@ -65,6 +65,14 @@
       "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/novel/asurascans-novel/icon.png"
     },
     {
+      "id": "anidream",
+      "name": "anidream",
+      "version": "1.0.0",
+      "kind": "anime",
+      "scriptPath": "anime/anidream/index.cjs",
+      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/anime/anidream/icon.png"
+    },
+    {
       "id": "aniwatch",
       "name": "aniwatch",
       "version": "1.0.0",

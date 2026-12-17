@@ -36,4 +36,5 @@ export {
   parseFlwItem,
   parseEpisodeList,
   parseEpisodeServers,
+  normalizeStreamUrl,
 } from './anime';

@@ -428,6 +428,7 @@ exports.stripTags = stripTags;
 exports.slugFromUrl = slugFromUrl;
 exports.parseFlwItem = parseFlwItem;
 exports.parseEpisodeList = parseEpisodeList;
+exports.normalizeStreamUrl = normalizeStreamUrl;
 exports.parseEpisodeServers = parseEpisodeServers;
 function matchAll(re, html) {
     return Array.from(html.matchAll(re));
@@ -529,6 +530,19 @@ function parseEpisodeList(html, slug, baseUrl) {
     chapters.sort((a, b) => a.number - b.number);
     return chapters;
 }
+function normalizeStreamUrl(rawUrl) {
+    try {
+        const u = new URL(rawUrl);
+        const file = u.searchParams.get('file');
+        if (file && /play/i.test(u.search)) {
+            return `${u.origin}/videos/${file.replace(/^\/+/, '')}`;
+        }
+        return rawUrl;
+    }
+    catch {
+        return rawUrl;
+    }
+}
 function parseEpisodeServers(html) {
     const streams = [];
     const seen = new Set();
@@ -553,12 +567,14 @@ function parseEpisodeServers(html) {
             const decoded = Buffer.from(hash, 'base64').toString('utf8').trim();
             if (/^https?:\/\//i.test(decoded))
                 url = decoded;
+            else if (/\.mp4$/i.test(decoded))
+                url = `https://my.1anime.site/videos/${decoded.replace(/^\/+/, '')}`;
         }
         catch {
-            // Not base64 — fall through to the raw value check below.
         }
         if (!url && /^https?:\/\//i.test(hash))
             url = hash;
+        url = normalizeStreamUrl(url);
         if (!url || seen.has(url))
             continue;
         seen.add(url);

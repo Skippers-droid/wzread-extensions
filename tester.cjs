@@ -257,7 +257,7 @@ async function main() {
       buildParams: async () => [await promptText('ID', '')],
     },
     {
-      name: 'get_chapter_images',
+      name: 'get_chapter_data',
       buildParams: async () => [
         await promptText('ID', ''),
         await promptText('Chapter', '1'),
