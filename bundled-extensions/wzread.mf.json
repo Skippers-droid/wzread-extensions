@@ -65,20 +65,20 @@
       "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/novel/asurascans-novel/icon.png"
     },
     {
-      "id": "anidream",
-      "name": "anidream",
+      "id": "anikoto",
+      "name": "anikoto",
       "version": "1.0.0",
       "kind": "anime",
-      "scriptPath": "anime/anidream/index.cjs",
-      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/anime/anidream/icon.png"
+      "scriptPath": "anime/anikoto/index.cjs",
+      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/anime/anikoto/icon.png"
     },
     {
-      "id": "aniwatch",
-      "name": "aniwatch",
+      "id": "kuroko",
+      "name": "kuroko",
       "version": "1.0.0",
       "kind": "anime",
-      "scriptPath": "anime/aniwatch/index.cjs",
-      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/anime/aniwatch/icon.png"
+      "scriptPath": "anime/kuroko/index.cjs",
+      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/anime/kuroko/icon.png"
     }
   ]
 }

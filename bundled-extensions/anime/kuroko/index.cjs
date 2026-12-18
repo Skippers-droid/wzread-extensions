@@ -588,20 +588,20 @@ function parseEpisodeServers(html) {
 for (const _key of Object.keys(exports)) { globalThis[_key] = exports[_key]; }
 
 
-// ===== Extension: anidream =====
+// ===== Extension: kuroko =====
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.config = exports.client = void 0;
 exports.handleCall = handleCall;
-const BASE_URL = 'https://anidream.to';
+const BASE_URL = 'https://kuroko.cc';
 const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 const PER_PAGE = 24;
 const config = {
-    id: 'anidream',
-    name: 'AniDream',
+    id: 'kuroko',
+    name: 'Kuroko',
     version: '1.0.0',
     kind: 'anime',
-    description: 'AniDream anime extension - Watch anime from AniDream',
+    description: 'Kuroko.cc anime extension - Catalog, details and streams scraped from kuroko.cc',
     author: 'wzread',
     icon: './extension_icon.png',
 };
@@ -617,15 +617,11 @@ function normalizePage(page) {
     const parsed = parseInt(String(page), 10);
     return isNaN(parsed) || parsed < 1 ? 1 : parsed;
 }
-function matchAll(re, html) {
-    return Array.from(html.matchAll(re));
-}
 async function fetchHtml(url, userAgent) {
     const res = await fetch(url, {
         headers: {
             'User-Agent': uaOf(userAgent),
             Accept: 'text/html,application/xhtml+xml',
-            'Accept-Language': 'en-US,en;q=0.9',
         },
     });
     if (!res.ok) {
@@ -635,169 +631,276 @@ async function fetchHtml(url, userAgent) {
     }
     return res.text();
 }
-function paginatePage(items, page) {
+function paginatePage(items, page, perPage) {
     return {
         data: items,
         total: items.length,
         page,
-        per_page: PER_PAGE,
-        has_more: items.length >= PER_PAGE,
+        per_page: perPage,
+        has_more: items.length >= perPage,
     };
 }
-function pageUrl(base, page) {
-    if (page <= 1)
-        return base;
-    return `${base.replace(/\/$/, '')}/page/${page}/`;
+function absolute(url) {
+    if (!url)
+        return '';
+    if (/^https?:\/\//i.test(url))
+        return url;
+    return `${BASE_URL.replace(/\/$/, '')}/${url.replace(/^\//, '')}`;
 }
-function parseGenericCards(html) {
+function trimTags(html) {
+    return String(html || '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+/* ── Browse / home catalog cards ──────────────────────────────────
+   Each card:
+     <article class="anime-card" data-id="151807">
+       <div class="poster"><a href="details?id=151807"><img src="assets/covers/...jpg" ...></a></div>
+       <a class="card-title" href="details?id=151807">Solo Leveling</a>
+     </article>
+*/
+function parseCatalogCards(html) {
     const items = [];
     const seen = new Set();
-    for (const cap of matchAll(/<a\s+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, html)) {
-        const href = decodeHtmlEntities(cap[1]);
-        if (!href.includes('/anime/'))
+    const cardRe = /<article[^>]*class="[^"]*\banime-card\b[^"]*"[^>]*data-id="([^"]+)"[\s\S]*?<\/article>/gi;
+    for (const cap of html.matchAll(cardRe)) {
+        const id = cap[1];
+        if (!id || seen.has(id))
             continue;
-        const slug = slugFromUrl(href);
-        if (!slug || seen.has(slug))
-            continue;
-        const block = cap[2];
-        const imgTag = block.match(/<img[^>]*>/)?.[0] || '';
-        const cover = decodeHtmlEntities(imgTag.match(/\bdata-src="([^"]+)"/)?.[1] || imgTag.match(/\bsrc="([^"]+)"/)?.[1] || '');
-        const alt = stripTags(imgTag.match(/\balt="([^"]+)"/)?.[1] || '');
-        const spanTitle = stripTags(block.match(/<span[^>]*>([^<]+)<\/span>/)?.[1] || '');
-        const title = alt || spanTitle;
+        seen.add(id);
+        const block = cap[0];
+        const hrefM = block.match(/href="details\?id=([^"]+)"/i);
+        const slug = hrefM ? hrefM[1] : id;
+        const imgM = block.match(/<img[^>]*src="([^"]+)"/i);
+        const cover = absolute(imgM ? imgM[1] : '');
+        let title = '';
+        const titleM = block.match(/<a[^>]*class="card-title"[^>]*>([\s\S]*?)<\/a>/i);
+        if (titleM)
+            title = trimTags(titleM[1]);
+        if (!title) {
+            const altM = block.match(/<img[^>]*alt="([^"]*)"/i);
+            title = altM ? trimTags(altM[1]) : '';
+        }
         if (!title)
-            continue;
-        seen.add(slug);
-        items.push({ id: slug, slug, title, cover, status: 'Ongoing', type: 'Unknown' });
+            title = slug;
+        items.push({ id, slug, title, cover, status: 'Unknown', type: 'TV' });
     }
     return items;
 }
-function parseCards(html) {
-    const flw = parseFlwItem(html);
-    if (flw.length > 0)
-        return flw;
-    return parseGenericCards(html);
+function buildBrowseUrl(query, page) {
+    const params = [`page=browse`];
+    if (query)
+        params.push(`q=${encodeURIComponent(query)}`);
+    // kuroko.cc 404s when ?page=browse&page=1 is used; page 1 has no param.
+    if (page > 1)
+        params.push(`p=${page}`);
+    return `${BASE_URL}/index.php?${params.join('&')}`;
 }
 async function search(query, userAgent) {
-    const page = 1;
-    const html = await fetchHtml(`${BASE_URL}/?s=${encodeURIComponent(query)}`, userAgent);
-    return paginatePage(parseCards(html), page);
+    const currentPage = 1;
+    const html = await fetchHtml(buildBrowseUrl(query, currentPage), userAgent);
+    return paginatePage(parseCatalogCards(html), currentPage, PER_PAGE);
 }
 async function getPopular(userAgent, page = 1) {
     const currentPage = normalizePage(page);
-    const html = await fetchHtml(pageUrl(`${BASE_URL}/most-popular-anime/`, currentPage), userAgent);
-    return paginatePage(parseCards(html), currentPage);
+    const html = await fetchHtml(buildBrowseUrl(null, currentPage), userAgent);
+    return paginatePage(parseCatalogCards(html), currentPage, PER_PAGE);
 }
 async function getLatest(userAgent, page = 1) {
-    const currentPage = normalizePage(page);
-    const html = await fetchHtml(pageUrl(`${BASE_URL}/recently-updated/`, currentPage), userAgent);
-    return paginatePage(parseCards(html), currentPage);
+    return getPopular(userAgent, page);
 }
 async function getPagination(userAgent, page = 1) {
-    const currentPage = normalizePage(page);
-    const html = await fetchHtml(pageUrl(`${BASE_URL}/most-popular-anime/`, currentPage), userAgent);
-    return paginatePage(parseCards(html), currentPage);
+    return getPopular(userAgent, page);
 }
 async function getFiltered(filter, userAgent, page = 1) {
-    const currentPage = normalizePage(page);
-    const raw = String(filter || '').trim();
-    const genreMatch = raw.match(/genre=([^&]+)/) || raw.match(/^genre\/(.+)$/);
-    const genre = decodeURIComponent(genreMatch?.[1] || raw)
-        .trim()
-        .toLowerCase()
-        .replace(/[\s_]+/g, '-')
-        .replace(/[^a-z0-9-]/g, '')
-        .replace(/-+/g, '-');
-    if (genre) {
-        const html = await fetchHtml(pageUrl(`${BASE_URL}/genre/${genre}/`, currentPage), userAgent);
-        return paginatePage(parseCards(html), currentPage);
-    }
-    return getPopular(userAgent, currentPage);
+    return getPopular(userAgent, page);
 }
-function episodeUrlVariants(slug, episode) {
-    const ep = String(episode).replace(/^0+/, '') || '1';
-    return [
-        `${BASE_URL}/${slug}-episode-${ep}/`,
-        `${BASE_URL}/${slug}-episode-${ep}-english-sub/`,
-        `${BASE_URL}/${slug}-episode-${ep}-english-subbed/`,
-    ];
-}
-async function fetchFirstOk(urls, userAgent) {
-    let lastErr = null;
-    for (const url of urls) {
-        try {
-            return await fetchHtml(url, userAgent);
-        }
-        catch (err) {
-            lastErr = err;
-            if (err?.status !== 404)
-                throw err;
-        }
+/* ── Details page ─────────────────────────────────────────────────
+   https://kuroko.cc/details?id=151807
+*/
+function parseDetails(html, identifier) {
+    let title = identifier;
+    const ogTitle = html.match(/<meta[^>]*property="og:title"[^>]*content="([^"]*)"/i);
+    if (ogTitle)
+        title = trimTags(ogTitle[1]);
+    if (!title) {
+        const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+        if (h1)
+            title = trimTags(h1[1]);
     }
-    throw lastErr || new Error('No episode page found');
-}
-function parseAnimeDetails(html, slug) {
-    const title = stripTags(html.match(/<h2[^>]*class="[^"]*\bfilm-name\b[^"]*"[^>]*>([\s\S]*?)<\/h2>/)?.[1] || html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] || '') || slug;
-    const altTitle = decodeHtmlEntities(html.match(/\bdata-jname="([^"]*)"/)?.[1] || html.match(/<h2[^>]*data-jname="([^"]*)"/)?.[1] || '');
-    const posterBlock = html.match(/<div[^>]*class="[^"]*\banisc-poster\b[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '';
-    const posterImg = posterBlock.match(/<img[^>]*>/)?.[0] || '';
-    const cover = decodeHtmlEntities(posterImg.match(/\bdata-src="([^"]+)"/)?.[1] || posterImg.match(/\bsrc="([^"]+)"/)?.[1] || '');
-    const description = stripTags(html.match(/<div[^>]*class="[^"]*\bfilm-description\b[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '') ||
-        stripTags(html.match(/<p[^>]*class="[^"]*\bdesc\b[^"]*"[^>]*>([\s\S]*?)<\/p>/)?.[1] || '');
-    const info = {};
-    for (const cap of matchAll(/<div[^>]*class="[^"]*\bitem\b[^"]*"[^>]*>([\s\S]*?)<\/div>/g, html)) {
-        const block = cap[1];
-        const label = stripTags(block.match(/<span[^>]*class="[^"]*\bine-name\b[^"]*"[^>]*>([\s\S]*?)<\/span>/)?.[1] || block.match(/<span[^>]*>([^<]+)<\/span>/)?.[1] || '');
-        const valueSpan = block.match(/<div[^>]*class="[^"]*\bine-name\b[^"]*"[^>]*>[\s\S]*?<\/span>\s*(?:<span[^>]*>)?([\s\S]*?)(?:<\/span>)?<\/div>/)?.[1];
-        const value = stripTags(valueSpan || block.replace(/<span[^>]*class="[^"]*\bine-name\b[^"]*"[^>]*>[\s\S]*?<\/span>/, ''));
-        if (label)
-            info[label.replace(/:$/, '').toLowerCase()] = value;
+    let description = '';
+    const ogDesc = html.match(/<meta[^>]*property="og:description"[^>]*content="([^"]*)"/i);
+    if (ogDesc)
+        description = trimTags(ogDesc[1]);
+    if (!description) {
+        const descM = html.match(/class="desc"[^>]*>([\s\S]*?)<\/div>/i) ||
+            html.match(/<p[^>]*class="desc"[^>]*>([\s\S]*?)<\/p>/i);
+        if (descM)
+            description = trimTags(descM[1]);
     }
+    let cover = '';
+    const ogImage = html.match(/<meta[^>]*property="og:image"[^>]*content="([^"]*)"/i);
+    if (ogImage)
+        cover = absolute(ogImage[1]);
+    if (!cover) {
+        const posterM = html.match(/class="poster"[^>]*>\s*<img[^>]*src="([^"]+)"/i) ||
+            html.match(/<img[^>]*class="poster"[^>]*src="([^"]+)"/i);
+        if (posterM)
+            cover = absolute(posterM[1]);
+    }
+    let status = 'Unknown';
+    const statusM = html.match(/(Completed|Ongoing|Upcoming|Finished Airing|Currently Airing)/i);
+    if (statusM)
+        status = statusM[1];
+    const type = 'TV';
     const genres = [];
-    for (const cap of matchAll(/<a[^>]*href="[^"]*\/genre\/[^"]+"[^>]*>([\s\S]*?)<\/a>/g, html)) {
-        const genre = stripTags(cap[1]);
-        if (genre && !genres.includes(genre))
-            genres.push(genre);
+    const genreRe = /href="[^"]*browse\?genre=([^&"]+)"[^>]*>([^<]*)</gi;
+    const seenGenre = new Set();
+    for (const cap of html.matchAll(genreRe)) {
+        const g = trimTags(cap[2] || cap[1]);
+        if (g && !seenGenre.has(g)) {
+            seenGenre.add(g);
+            genres.push(g);
+        }
     }
     return {
-        id: slug,
-        slug,
+        id: identifier,
+        slug: identifier,
         title,
-        alt_title: altTitle,
+        alt_title: '',
         description,
         cover,
-        author: info['studios'] || info['studio'] || '',
+        author: '',
         artist: '',
-        status: info['status'] || 'Unknown',
-        type: info['type'] || 'TV',
+        status,
+        type,
         genres,
     };
 }
+function parseEpisodes(html, baseUrl) {
+    const chapters = [];
+    const seen = new Set();
+    // <a class="ep-card" href="watch?id=151807&amp;ep=1"> ... <div class="ep-title">Episode 1</div>
+    const epRe = /<a[^>]*class="[^"]*\bep-card\b[^"]*"[^>]*href="watch\?id=([^&"]+)[^"]*ep=(\d+)"[\s\S]*?<\/a>/gi;
+    for (const cap of html.matchAll(epRe)) {
+        const id = cap[1];
+        const num = parseInt(cap[2], 10) || 0;
+        if (!num || seen.has(num))
+            continue;
+        seen.add(num);
+        const block = cap[0];
+        let title = `Episode ${num}`;
+        const titleM = block.match(/<div[^>]*class="ep-title"[^>]*>([\s\S]*?)<\/div>/i);
+        if (titleM)
+            title = trimTags(titleM[1]) || title;
+        chapters.push({
+            number: num,
+            slug: String(num),
+            title,
+            date: '',
+            url: `${baseUrl}/watch?id=${id}&ep=${num}`,
+            is_locked: false,
+        });
+    }
+    chapters.sort((a, b) => a.number - b.number);
+    return chapters;
+}
 async function mangaInfo(identifier, userAgent) {
-    const slug = slugFromUrl(identifier);
-    const html = await fetchHtml(`${BASE_URL}/anime/${slug}/`, userAgent);
-    const details = parseAnimeDetails(html, slug);
-    let chapters = [];
-    try {
-        const epHtml = await fetchFirstOk(episodeUrlVariants(slug, '1'), userAgent);
-        chapters = parseEpisodeList(epHtml, slug, BASE_URL);
-        if (chapters.length === 0) {
-            const detailEpisodes = parseEpisodeList(html, slug, BASE_URL);
-            if (detailEpisodes.length > 0)
-                chapters = detailEpisodes;
-        }
-    }
-    catch {
-        chapters = parseEpisodeList(html, slug, BASE_URL);
-    }
+    const html = await fetchHtml(`${BASE_URL}/details?id=${encodeURIComponent(identifier)}`, userAgent);
+    const details = parseDetails(html, identifier);
+    const chapters = parseEpisodes(html, BASE_URL);
     return { ...details, chapters };
 }
+/* ── Watch page / streams ─────────────────────────────────────────
+   https://kuroko.cc/watch?id=151807&ep=1
+   The page embeds <script type="application/json" id="kvs-config">{"api":"index.php?page=api.stream&id=...&ep=...", ...}</script>
+*/
+function extractKvsConfig(html) {
+    const m = html.match(/<script[^>]*id="kvs-config"[^>]*type="application\/json"[^>]*>([\s\S]*?)<\/script>/i);
+    if (!m)
+        return null;
+    try {
+        return JSON.parse(m[1]);
+    }
+    catch {
+        return null;
+    }
+}
 async function getEpisodeStreams(identifier, userAgent, chapter) {
-    const slug = slugFromUrl(identifier);
-    const ep = String(chapter || '1').replace(/^episode-/, '');
-    const html = await fetchFirstOk(episodeUrlVariants(slug, ep), userAgent);
-    const streams = parseEpisodeServers(html);
+    const watchUrl = `${BASE_URL}/watch?id=${encodeURIComponent(identifier)}&ep=${encodeURIComponent(chapter)}`;
+    let streams = [];
+    try {
+        const html = await fetchHtml(watchUrl, userAgent);
+        const cfg = extractKvsConfig(html);
+        const apiPath = cfg?.api;
+        if (apiPath) {
+            const apiUrl = absolute(apiPath);
+            try {
+                const res = await fetch(apiUrl, {
+                    headers: {
+                        'User-Agent': uaOf(userAgent),
+                        Accept: 'application/json, text/plain, */*',
+                        Referer: watchUrl,
+                    },
+                });
+                if (res.ok) {
+                    const data = await res.json().catch(() => null);
+                    const found = extractStreamUrl(data);
+                    if (found)
+                        streams.push({ url: found, label: 'Server 1', type: 'sub' });
+                }
+            }
+            catch { }
+        }
+    }
+    catch { }
+    if (streams.length === 0) {
+        // Fallback: expose the watch page URL so the player shell can load it.
+        streams.push({ url: watchUrl, label: 'Watch page', type: 'sub' });
+    }
     return { streams, total: streams.length };
+}
+function extractStreamUrl(data) {
+    if (!data || typeof data !== 'object')
+        return null;
+    const walk = (node) => {
+        if (node === null || node === undefined)
+            return null;
+        if (typeof node === 'string') {
+            if (/^https?:\/\//i.test(node) || /\.m3u8/i.test(node) || /\.mp4/i.test(node))
+                return node;
+            return null;
+        }
+        if (Array.isArray(node)) {
+            for (const item of node) {
+                const r = walk(item);
+                if (r)
+                    return r;
+            }
+            return null;
+        }
+        // Common KVSteam-style fields.
+        for (const key of ['file', 'src', 'url', 'source', 'video_url', 'stream_url', 'file_url']) {
+            if (typeof node[key] === 'string' && /^https?:\/\//i.test(node[key]))
+                return node[key];
+        }
+        if (node.sources && Array.isArray(node.sources)) {
+            for (const s of node.sources) {
+                const r = walk(s);
+                if (r)
+                    return r;
+            }
+        }
+        for (const k of Object.keys(node)) {
+            const r = walk(node[k]);
+            if (r)
+                return r;
+        }
+        return null;
+    };
+    return walk(data);
 }
 client.setSearch(search);
 client.setGetPopular(getPopular);

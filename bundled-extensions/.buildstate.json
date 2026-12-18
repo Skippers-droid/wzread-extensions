@@ -48,5 +48,15 @@
     "sourceHash": "511008659100da2477e0c5198ff0e8c53fa8917bfa921d207a3faa41190f2b4e",
     "jsHash": "a97e7ad964fafeb1f5d2136b156ad0eb58dd9ebd78f19f9637efce1857e79edf",
     "builtAt": "2026-12-17T02:35:05.830Z"
+  },
+  "anime/anikoto": {
+    "sourceHash": "3c61ffb6cbe04939404d7e3a65d33dac2f3f71c87d7b104b559d93a8b4445c81",
+    "jsHash": "c56124caa2f6b69aa93f6a8cb7a842f84973e0dfa848d5af84a870aea5a7e75d",
+    "builtAt": "2026-12-17T15:11:58.335Z"
+  },
+  "anime/kuroko": {
+    "sourceHash": "614516dff39f17b20531632b67009d631b2ceb8122cbed293a71193a1ac74397",
+    "jsHash": "187db23fbad95537dfe14d7ddbcc4cef96f144d5890d1e5e399e52830693d9ed",
+    "builtAt": "2026-12-17T15:17:05.278Z"
   }
 }
