@@ -67,18 +67,10 @@
     {
       "id": "anikoto",
       "name": "anikoto",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "kind": "anime",
       "scriptPath": "anime/anikoto/index.cjs",
       "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/anime/anikoto/icon.png"
-    },
-    {
-      "id": "kuroko",
-      "name": "kuroko",
-      "version": "1.0.0",
-      "kind": "anime",
-      "scriptPath": "anime/kuroko/index.cjs",
-      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/anime/kuroko/icon.png"
     }
   ]
 }

@@ -17,7 +17,7 @@ const PER_PAGE = 20;
 const config: ExtensionConfig = {
   id: 'anikoto',
   name: 'Anikoto',
-  version: '1.0.0',
+  version: '1.0.1',
   kind: 'anime',
   description: 'Anikoto anime extension - Latest anime via the Anikoto API (HiAnime library)',
   author: 'wzread',
@@ -62,7 +62,10 @@ function paginatePage(items: SearchResult[], page: number, perPage: number): any
 }
 
 function mapSearchResult(anime: any): SearchResult {
-  const id = String(anime.slug || anime.id || '');
+  // The API requires the numeric id: /series/{id} 404s for the slug
+  // (e.g. /series/dreamland-e1c9b), while /series/9127 works. The app
+  // navigates to details using `slug`, so both must be the numeric id.
+  const id = String(anime.id || anime.slug || '');
   const slug = id;
   return {
     id,
@@ -114,8 +117,26 @@ async function getFiltered(filter: string, userAgent: string, page = 1): Promise
   return getPopular(userAgent, page);
 }
 
+async function resolveSeriesId(identifier: string, userAgent: string): Promise<string> {
+  const trimmed = String(identifier || '').trim();
+  if (/^\d+$/.test(trimmed)) return trimmed;
+  // Legacy entries saved before the id fix are keyed by slug; resolve the
+  // slug to its numeric id via /recent-anime when possible.
+  try {
+    for (let page = 1; page <= 3; page++) {
+      const animes = await fetchRecentAnime(page, 50, userAgent);
+      const hit = (animes || []).find((a: any) => String(a.slug || '') === trimmed);
+      if (hit?.id != null) return String(hit.id);
+    }
+  } catch {
+    // Fall through with the original identifier (the request will 404).
+  }
+  return trimmed;
+}
+
 async function fetchSeries(identifier: string, userAgent: string): Promise<any> {
-  return fetchJson(`${BASE_URL}/series/${encodeURIComponent(identifier)}`, userAgent);
+  const seriesId = await resolveSeriesId(identifier, userAgent);
+  return fetchJson(`${BASE_URL}/series/${encodeURIComponent(seriesId)}`, userAgent);
 }
 
 function parseEpisodes(episodesRaw: any[]): ChapterInfo[] {
@@ -158,8 +179,10 @@ async function mangaInfo(identifier: string, userAgent: string): Promise<MangaIn
   const producers: string[] = Array.isArray(terms.producers) ? terms.producers : [];
 
   return {
-    id: String(anime?.id ?? series?.id ?? series?.slug ?? identifier),
-    slug: String(anime?.slug ?? series?.slug ?? identifier),
+    id: String(anime?.id ?? series?.id ?? identifier),
+    // Slug must be the numeric id too: it is saved as the library ext_id
+    // and passed back into manga_info / get_episode_streams.
+    slug: String(anime?.id ?? series?.id ?? identifier),
     title: anime?.title || 'Untitled',
     alt_title: anime?.alternative || '',
     description: anime?.description || '',
@@ -199,7 +222,7 @@ async function getEpisodeStreams(
 ): Promise<EpisodeStreamsResult> {
   const series = await fetchSeries(identifier, userAgent);
   const ep = findEpisode(series, chapter);
-  const streams = [];
+  const streams: EpisodeStreamsResult['streams'] = [];
   if (ep) {
     const embedUrl = ep.embed_url;
     if (embedUrl?.sub) streams.push({ url: embedUrl.sub, label: 'Sub', type: 'sub' });
