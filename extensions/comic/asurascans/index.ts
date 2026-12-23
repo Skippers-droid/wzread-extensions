@@ -728,9 +728,4 @@ export async function handleCall(method: string, params: any[]): Promise<any> {
 export { client, config };
 export default client;
 
-if (require.main === module) {
-  client.runRpcServer().catch((err: any) => {
-    console.error('RPC server error:', err);
-    process.exit(1);
-  });
-}
+client.startBrowserHost();

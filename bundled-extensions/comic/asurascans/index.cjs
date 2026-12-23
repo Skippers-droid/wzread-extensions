@@ -58,32 +58,34 @@ class ExtensionClient {
             default: throw new Error(`Unknown method: ${method}`);
         }
     }
-    async runRpcServer() {
-        const readline = require('readline');
-        const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: false });
-        for await (const line of rl) {
-            const trimmed = line.trim();
-            if (!trimmed)
-                continue;
+    /**
+     * Serve this client to a browser Web Worker.
+     *
+     * Replaces the old Node.js JSON-RPC-over-stdio server: the extension now
+     * answers `{ id, method, params }` messages with `{ id, result }` or
+     * `{ id, error }`, so a bundled `.cjs` can be dropped straight into
+     * `new Worker(...)` with no Node runtime involved.
+     */
+    startBrowserHost() {
+        const scope = globalThis;
+        // Only wire up inside a real worker. A window also has `postMessage`,
+        // but it always has `document` — a worker never does.
+        if (!scope || typeof scope.postMessage !== 'function' || typeof scope.document !== 'undefined')
+            return;
+        scope.onmessage = async (event) => {
+            const data = event && event.data;
+            if (!data || typeof data.method !== 'string')
+                return;
+            const id = data.id;
+            const params = Array.isArray(data.params) ? data.params : [];
             try {
-                const request = JSON.parse(trimmed);
-                const method = request.method;
-                const params = request.params || [];
-                const id = request.id;
-                let result;
-                try {
-                    result = await this.call(method, params);
-                }
-                catch (err) {
-                    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', error: { code: -32603, message: err.message }, id }) + '\n');
-                    continue;
-                }
-                process.stdout.write(JSON.stringify({ jsonrpc: '2.0', result, id }) + '\n');
+                const result = await this.call(data.method, params);
+                scope.postMessage({ id, result: result === undefined ? null : result });
             }
             catch (err) {
-                process.stdout.write(JSON.stringify({ jsonrpc: '2.0', error: { code: -32700, message: err.message }, id: null }) + '\n');
+                scope.postMessage({ id, error: err && err.message ? err.message : String(err) });
             }
-        }
+        };
     }
 }
 exports.ExtensionClient = ExtensionClient;
@@ -430,6 +432,14 @@ exports.parseFlwItem = parseFlwItem;
 exports.parseEpisodeList = parseEpisodeList;
 exports.normalizeStreamUrl = normalizeStreamUrl;
 exports.parseEpisodeServers = parseEpisodeServers;
+/** Decode a base64 payload to a UTF-8 string using browser built-ins only. */
+function decodeBase64Utf8(value) {
+    const binary = atob(value);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++)
+        bytes[i] = binary.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+}
 function matchAll(re, html) {
     return Array.from(html.matchAll(re));
 }
@@ -564,7 +574,7 @@ function parseEpisodeServers(html) {
             'Server';
         let url = '';
         try {
-            const decoded = Buffer.from(hash, 'base64').toString('utf8').trim();
+            const decoded = decodeBase64Utf8(hash).trim();
             if (/^https?:\/\//i.test(decoded))
                 url = decoded;
             else if (/\.mp4$/i.test(decoded))
@@ -1185,9 +1195,4 @@ async function handleCall(method, params) {
     return client.call(method, params);
 }
 exports.default = client;
-if (require.main === module) {
-    client.runRpcServer().catch((err) => {
-        console.error('RPC server error:', err);
-        process.exit(1);
-    });
-}
+client.startBrowserHost();

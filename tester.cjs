@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 'use strict';
 
-const { spawn } = require('child_process');
-const readline = require('readline');
 const { createInterface } = require('readline/promises');
 const fs = require('fs');
 const path = require('path');
@@ -30,62 +28,39 @@ function printHelp() {
   ].join('\n'));
 }
 
-class RpcClient {
+/**
+ * Loads a bundled .cjs in-process and calls it directly.
+ *
+ * Extensions no longer speak JSON-RPC over stdio — they export a client that
+ * is invoked straight from JavaScript, the same way a browser worker does.
+ */
+class DirectClient {
   constructor(script, timeoutMs) {
     this.timeoutMs = timeoutMs;
-    this.nextId = 0;
-    this.pending = new Map();
-    this.child = spawn('node', [script], { stdio: ['pipe', 'pipe', 'pipe'] });
-    this.child.stderr.on('data', (chunk) => {
-      for (const line of String(chunk).split('\n')) {
-        if (line.trim()) console.log(`  [stderr] ${line}`);
-      }
-    });
-    this.rl = readline.createInterface({ input: this.child.stdout, terminal: false });
-    this.rl.on('line', (line) => this.onLine(line));
-    this.child.on('exit', (code) => {
-      for (const [, pending] of this.pending) {
-        clearTimeout(pending.timer);
-        pending.reject(new Error(`extension process exited (code ${code})`));
-      }
-      this.pending.clear();
-    });
-  }
-
-  onLine(line) {
-    const trimmed = line.trim();
-    if (!trimmed) return;
-    let msg;
-    try {
-      msg = JSON.parse(trimmed);
-    } catch {
-      console.log(`  [stdout] ${trimmed}`);
-      return;
+    const mod = require(script);
+    this.client = mod && (mod.default || mod.client || mod);
+    if (!this.client || typeof this.client.call !== 'function') {
+      throw new Error(`No extension client exported by ${script}`);
     }
-    const pending = this.pending.get(msg.id);
-    if (!pending) return;
-    this.pending.delete(msg.id);
-    clearTimeout(pending.timer);
-    if (msg.error) pending.reject(new Error(msg.error.message || JSON.stringify(msg.error)));
-    else pending.resolve(msg.result === undefined ? null : msg.result);
   }
 
-  call(method, params) {
-    const id = ++this.nextId;
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id);
-        reject(new Error(`timeout after ${this.timeoutMs}ms waiting for ${method}`));
-      }, this.timeoutMs);
-      this.pending.set(id, { resolve, reject, timer });
-      this.child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method, params, id }) + '\n');
+  async call(method, params) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`timeout after ${this.timeoutMs}ms waiting for ${method}`)),
+        this.timeoutMs
+      );
     });
+    try {
+      const result = await Promise.race([this.client.call(method, params || []), timeout]);
+      return result === undefined ? null : result;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
-  close() {
-    try { this.child.stdin.end(); } catch { }
-    try { this.child.kill(); } catch { }
-  }
+  close() {}
 }
 
 function summarize(value) {
@@ -206,7 +181,7 @@ async function main() {
     return;
   }
 
-  const client = new RpcClient(script, args.timeoutMs);
+  const client = new DirectClient(script, args.timeoutMs);
   console.log(`\nConnected to ${script}`);
   try {
     const info = await client.call('extension_info', []);

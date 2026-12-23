@@ -15,6 +15,14 @@ export type EpisodeStreamsFunc = (
   chapter: string,
 ) => Promise<EpisodeStreamsResult>;
 
+/** Decode a base64 payload to a UTF-8 string using browser built-ins only. */
+function decodeBase64Utf8(value: string): string {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
 export interface AnimeConfig {
   baseUrl: string;
   popularUrl?: string;
@@ -178,7 +186,7 @@ export function parseEpisodeServers(html: string): EpisodeStream[] {
 
     let url = '';
     try {
-      const decoded = Buffer.from(hash, 'base64').toString('utf8').trim();
+      const decoded = decodeBase64Utf8(hash).trim();
       if (/^https?:\/\//i.test(decoded)) url = decoded;
       else if (/\.mp4$/i.test(decoded)) url = `https://my.1anime.site/videos/${decoded.replace(/^\/+/, '')}`;
     } catch {

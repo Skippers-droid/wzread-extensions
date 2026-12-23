@@ -235,20 +235,32 @@ export class ExtensionClient {
     }
   }
 
-  async runRpcServer(): Promise<void> {
-    const readline = require('readline');
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: false });
-    for await (const line of rl) {
-      const trimmed = line.trim(); if (!trimmed) continue;
+  /**
+   * Serve this client to a browser Web Worker.
+   *
+   * Replaces the old Node.js JSON-RPC-over-stdio server: the extension now
+   * answers `{ id, method, params }` messages with `{ id, result }` or
+   * `{ id, error }`, so a bundled `.cjs` can be dropped straight into
+   * `new Worker(...)` with no Node runtime involved.
+   */
+  startBrowserHost(): void {
+    const scope: any = globalThis;
+    // Only wire up inside a real worker. A window also has `postMessage`,
+    // but it always has `document` — a worker never does.
+    if (!scope || typeof scope.postMessage !== 'function' || typeof scope.document !== 'undefined') return;
+
+    scope.onmessage = async (event: MessageEvent) => {
+      const data: any = event && event.data;
+      if (!data || typeof data.method !== 'string') return;
+      const id = data.id;
+      const params: any[] = Array.isArray(data.params) ? data.params : [];
       try {
-        const request = JSON.parse(trimmed);
-        const method = request.method; const params = request.params || []; const id = request.id;
-        let result: any;
-        try { result = await this.call(method, params); }
-        catch (err: any) { process.stdout.write(JSON.stringify({ jsonrpc: '2.0', error: { code: -32603, message: err.message }, id }) + '\n'); continue; }
-        process.stdout.write(JSON.stringify({ jsonrpc: '2.0', result, id }) + '\n');
-      } catch (err: any) { process.stdout.write(JSON.stringify({ jsonrpc: '2.0', error: { code: -32700, message: err.message }, id: null }) + '\n'); }
-    }
+        const result = await this.call(data.method, params);
+        scope.postMessage({ id, result: result === undefined ? null : result });
+      } catch (err: any) {
+        scope.postMessage({ id, error: err && err.message ? err.message : String(err) });
+      }
+    };
   }
 }
 
