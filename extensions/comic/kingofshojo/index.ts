@@ -1,11 +1,9 @@
 import {
   ExtensionClient,
   ExtensionConfig,
-  SearchResult,
-  MangaInfo,
-  ChapterInfo,
-} from '../../../extension-lib/index';
-import { MangaReaderExtension } from '../../../extension-lib/mangareader';
+  MangaReaderExtension
+} from '@extension-lib';
+import { parseMangaInfo as parseMangaInfoHtml, parseChapterImages as parseChapterImagesHtml, } from '@extension-lib';
 
 const BASE_URL = 'https://kingofshojo.com';
 
@@ -17,6 +15,7 @@ const config: ExtensionConfig = {
   description: 'Kingofshojo extension - Read shoujo and romance manga',
   author: 'wzread',
   icon: './extension_icon.png',
+  site: 'kingofshojo.com',
 };
 
 const mangaReaderConfig = {
@@ -56,6 +55,14 @@ class KingofshojoExtension extends MangaReaderExtension {
     this.client.setChapterImages(this.getChapterImages.bind(this));
   }
 
+  protected parseMangaInfo(html: string, identifier: string) {
+    return parseMangaInfoHtml(html, identifier);
+  }
+
+  protected parseChapterImages(html: string): string[] {
+    return parseChapterImagesHtml(html);
+  }
+
   private normalizePage(page: any): number {
     if (typeof page === 'string' && page.includes('Mozilla/')) {
       return 1;
@@ -72,6 +79,12 @@ class KingofshojoExtension extends MangaReaderExtension {
     return { data: this.parseCard(html, this.config.cardClass), total: 0, page: normalizedPage, per_page: 0, has_more: false };
   }
 
+  async search(query: string, userAgent: string) {
+    const url = typeof this.config.searchUrl === 'function' ? this.config.searchUrl(query) : this.config.searchUrl ? `${this.config.searchUrl}${encodeURIComponent(query)}` : `${this.config.baseUrl}/?s=${encodeURIComponent(query)}`;
+    const html = await this.fetchHtml(url, userAgent);
+    return { data: this.parseCard(html, this.config.cardClass), total: 0, page: 1, per_page: 0, has_more: false };
+  }
+
   async getLatest(userAgent: string, page = 1) {
     const normalizedPage = this.normalizePage(page);
     const url = this.config.latestBaseUrl || `${this.config.baseUrl}/page/1/`;
@@ -79,6 +92,55 @@ class KingofshojoExtension extends MangaReaderExtension {
     const html = await this.fetchHtml(fullUrl, userAgent);
     return { data: this.parseCard(html, this.config.cardClass), total: 0, page: normalizedPage, per_page: 0, has_more: true };
   }
+
+  async getFiltered(filter: string, userAgent: string, page = 1) {
+    const base = this.config.filterBaseUrl || `${this.config.baseUrl}/manga/`;
+    const url = page <= 1 ? `${base}?${filter}` : `${base}page/${page}/?${filter}`;
+    try {
+      const html = await this.fetchHtml(url, userAgent);
+      return { data: this.parseCard(html, this.config.cardClass), total: 0, page, per_page: 12, has_more: true };
+    }
+    catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.includes('404'))
+        return { data: [], total: 0, page, per_page: 12, has_more: false };
+      throw e;
+    }
+  }
+
+  async getPagination(userAgent: string, page = 1) {
+    const normalizedPage = this.normalizePage(page);
+    const url = this.config.paginationBaseUrl || `${this.config.baseUrl}/page/1/`;
+    const fullUrl = normalizedPage <= 1 ? url : url.replace('/page/1/', `/page/${normalizedPage}/`);
+    const html = await this.fetchHtml(fullUrl, userAgent);
+    return { data: this.parseCard(html, this.config.cardClass), total: 0, page: normalizedPage, per_page: 0, has_more: true };
+  }
+
+  async mangaInfo(identifier: string, userAgent: string) {
+    const url = this.config.mangaUrl ? this.config.mangaUrl(identifier) : `${this.config.baseUrl}/manga/${identifier}/`;
+    const html = await this.fetchHtml(url, userAgent);
+    return this.parseMangaInfo(html, identifier);
+  }
+
+  async getChapterImages(id: string, userAgent: string, chapter = '1', page = 1, perPage = 5) {
+    const chapterNum = chapter.replace('chapter-', '');
+    const url = this.config.chapterUrl ? this.config.chapterUrl(id, chapterNum) : `${this.config.baseUrl}/${id}-chapter-${chapterNum}/`;
+    try {
+      const html = await this.fetchHtml(url, userAgent);
+      const allImages = this.parseChapterImages(html);
+      const total = allImages.length;
+      const start = (page - 1) * perPage;
+      const end = Math.min(start + perPage, total);
+      return { images: start < total ? allImages.slice(start, end) : [], total, page, per_page: perPage, has_more: end < total };
+    }
+    catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.includes('404'))
+        return { images: [], total: 0, page, per_page: perPage, has_more: false };
+      throw e;
+    }
+  }
+
 }
 
 const extension = new KingofshojoExtension();
