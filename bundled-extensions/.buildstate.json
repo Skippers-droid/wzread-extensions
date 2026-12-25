@@ -1,62 +1,77 @@
 {
+  "comic/aquamanga": {
+    "sourceHash": "075dc64288515d5fe04ca3b4ccfc51dbfa0ac47b31e78c018995fec4ac304346",
+    "jsHash": "a9632061c52302972aca60004cff85f0adc4f99ce67e89f985df9deb329a92c0",
+    "builtAt": "2026-12-23T18:04:07.588Z"
+  },
   "comic/asurascans": {
-    "sourceHash": "ca4ad098210a15524f554455f2f348e87c90300d5230f66d6e21243dd89fd07a",
-    "jsHash": "8acfe6749de88472eb9d075eeb5f62fa9ee5b03ee337afb12a64c8c113f5253d",
-    "builtAt": "2026-12-21T11:32:22.137Z"
+    "sourceHash": "d77097997c4824e64cb52e4d7179814d2d6b9d11cda4b22cce97e70ec80e942f",
+    "jsHash": "a2dee8872706a61898dfa1b87a52976559dbac14d72d0aa43685516bee3daf8d",
+    "builtAt": "2026-12-23T18:04:07.658Z"
   },
   "comic/kingofshojo": {
-    "sourceHash": "d82333842ee0631fb6d026186fa5cb7a18a84d30367dff7435da26f54fd43bab",
-    "jsHash": "725bd559bf4d6c3684ee6b2b9645a5c40cffc4ebcd8d63c6a48aee5199bcfdf9",
-    "builtAt": "2026-12-21T11:32:22.258Z"
-  },
-  "comic/qimanga": {
-    "sourceHash": "4011e263c36a8a9ba5bc9687b6a517281d0fa00a429fd8f87f2bb90a6e6bc05b",
-    "jsHash": "dd0ffa5d6f02ae9a942bce51ae71f7a9053450d1bc59c38d7915e0c621a30049",
-    "builtAt": "2026-12-21T11:32:22.384Z"
-  },
-  "comic/roliascan": {
-    "sourceHash": "cd2cb55eaa5d779e43c33a20d4266a09b2e31ab6749b9aa31a37b9163e29c720",
-    "jsHash": "83fa66d1d480cf32a2cd206faf8c0b9736d37312136b208975153473b103d6a7",
-    "builtAt": "2026-12-21T11:32:22.545Z"
+    "sourceHash": "db73caf2e784b5b0501fe0c84df450bf77249af8443858152e1a67b8d58c3ae8",
+    "jsHash": "09e3311384f312e5e63d765a70e10ba50355f11125df92fbae462c1d46f5ed53",
+    "builtAt": "2026-12-23T18:04:07.690Z"
   },
   "comic/thunderscans": {
-    "sourceHash": "e825b80132ebc636731e3ad075d3eb4adb5e76423e81bb47cbe0a33c400b614d",
-    "jsHash": "2476db17f97bbaa1f2c26bb5f8dc143de4195c8cdf6b9e9f8a21f638a55c2054",
-    "builtAt": "2026-12-21T11:32:22.691Z"
+    "sourceHash": "80bb37e71994593f48e61451b4b90af0e4b46f78584095c0de2da7ffac3d5edb",
+    "jsHash": "a672cb9be12d46beb57059a9a0a110b070d5d100ae4c113d3a9363e1e4587000",
+    "builtAt": "2026-12-23T18:04:07.755Z"
+  },
+  "comic/manhwatop": {
+    "sourceHash": "49f8526524f86293a910120c09eb92683d551ab78b6040c6af2af6a938988f82",
+    "jsHash": "e5779056efc665496c2d00d26b98ed3c9ac8d690dcb2674aa41f9bfb0ac466da",
+    "builtAt": "2026-12-23T18:04:08.003Z"
+  },
+  "comic/mgeko": {
+    "sourceHash": "b968a761b7bff4161c5964a3325e5184a7ad7bab52cc61ec4f5ca61938293417",
+    "jsHash": "940461822949deb356cfb8ae24bb98a93081e032c7a43502cccc14449367a7de",
+    "builtAt": "2026-12-23T18:04:08.060Z"
+  },
+  "comic/qimanga": {
+    "sourceHash": "0931a5e87ab96a9136c4a525b412535ef2b4c58b09a64fb7930dcc19bff3eee1",
+    "jsHash": "9523a9866a6c2120140bc9cb7ad2fa08371c43a1162761e86c007fdc5ad79c83",
+    "builtAt": "2026-12-23T18:04:08.094Z"
+  },
+  "comic/roliascan": {
+    "sourceHash": "4084fe23aa7c92edba2ef8af5de3dc43a852c824d4079479b32b1e2bcfb81b3e",
+    "jsHash": "cbb18f948a14b97523d9da76014df157fb2d7f0dcd3ec9e55449687f00a0d7fc",
+    "builtAt": "2026-12-23T18:04:08.179Z"
+  },
+  "comic/toonily": {
+    "sourceHash": "714f0307870849154f2ce422e8b2bf8a89e89af8c361fad1398abcd593d87caf",
+    "jsHash": "b9f724abebde1960abf52c831d2f128e3a067d7ce6677670d858e0bfaa33aba2",
+    "builtAt": "2026-12-23T18:04:08.494Z"
   },
   "comic/vortexscans": {
-    "sourceHash": "afd56f145ba89518fc273555584f3f78cbcf08bb4ae83341aa12510899d30c09",
-    "jsHash": "c45c8513b34911f4fa3c03d3e2c59ecb952385de56c2f1b6935f1297433a48be",
-    "builtAt": "2026-12-21T11:32:22.845Z"
+    "sourceHash": "b7aeb74d39682e105c8174081c17290ce579528a5bde34281de0336f8cb0b6c2",
+    "jsHash": "01752d0d1b376ba67ffa416ed46db5de0bd76aee54f520a1ac2201302bcb3114",
+    "builtAt": "2026-12-23T18:04:08.947Z"
   },
   "comic/webtoon": {
-    "sourceHash": "2fd90895df9c3186041ec72c8cb5a61042929ee1a1ae2b9d6899526a6ae6deef",
-    "jsHash": "3c7420fe72db5202e3fda0bd6459afe9fa88468256dad8cbea35d1ed10cf824a",
-    "builtAt": "2026-12-21T11:32:23.024Z"
+    "sourceHash": "7b79bea6e9a3a44a45765c9484844ca371f053e6c84244dfb5e7365546565b93",
+    "jsHash": "a6c977098d636f19964345fe51e6d6d75d9653d3e648586e3cfa7463bb92f1b8",
+    "builtAt": "2026-12-23T18:04:08.964Z"
   },
   "novel/asurascans-novel": {
-    "sourceHash": "7dbcf2f4b834f425f4b0207520eaf5c61c44cdf3202b34473f6e54f5a52f09e4",
-    "jsHash": "253e576273e4e88a6b23865c7721b5567dd3ca93193528933277616d248d771e",
-    "builtAt": "2026-12-21T11:32:23.201Z"
+    "sourceHash": "c4ba6540539dd4350b80d86efbd7d03164e17c3c57eecb361db230b8fe9a2baf",
+    "jsHash": "386999a59263000a050099c6d75f27dff98e8f60321ea89676c62a0b9bd7ea49",
+    "builtAt": "2026-12-23T18:04:08.985Z"
   },
-  "anime/aniwatch": {
-    "sourceHash": "294e3566f97f1c40b68636b8d3c19c51ed81fc97d4e205316be26de29eba581f",
-    "jsHash": "1841abf7c94a351e6931a6e9d3017c106d1fd149c00a189de8f0e8f6057f72b5",
-    "builtAt": "2026-12-17T02:35:05.895Z"
-  },
-  "anime/anidream": {
-    "sourceHash": "511008659100da2477e0c5198ff0e8c53fa8917bfa921d207a3faa41190f2b4e",
-    "jsHash": "a97e7ad964fafeb1f5d2136b156ad0eb58dd9ebd78f19f9637efce1857e79edf",
-    "builtAt": "2026-12-17T02:35:05.830Z"
+  "novel/noveltoon": {
+    "sourceHash": "30e4058e491573c1cae98d055ae7173e4a7f0a551a40c56bd69d735e2657c634",
+    "jsHash": "71e29d1ec1d2d05347a13efc805dc79200cbce87e928cb5d76b4f1a711208caf",
+    "builtAt": "2026-12-23T18:04:09.345Z"
   },
   "anime/anikoto": {
-    "sourceHash": "ff64d790151c6b0ced1da1af8be207567e7aac952cb3c8066b577bc797ad75f7",
-    "jsHash": "fc14fe60e4660ed7eee369c47882199718e7689114f0e5160a5f4c3ec6a2138f",
-    "builtAt": "2026-12-21T11:32:23.304Z"
+    "sourceHash": "ab8287abc6787b56b9bd3f0c0f67e6cb1cc09153de38e60243cb9129f0b6332b",
+    "jsHash": "c0f09073e6e47d9651e1fc593d6f89e8f531eac7459e13fdfe859ab4ea4ea237",
+    "builtAt": "2026-12-23T18:04:09.351Z"
   },
   "anime/kuroko": {
-    "sourceHash": "950840eb0e5b4695221ccdd79e41e6ad78b51c6c090501da7f31d160e4bfa34c",
-    "jsHash": "698f81cd59cc5dcb4fdbcfabf387ceec7e9425cd360079fd8cf7091dd8358fec",
-    "builtAt": "2026-12-21T11:32:23.403Z"
+    "sourceHash": "aaa77e00934172ada7884bec936586c4c3b7f6a139170b16f94f6b792996b35f",
+    "jsHash": "8c9398911cec7ae5c794976550890ab8cd9974d527883767510208f95efee911",
+    "builtAt": "2026-12-23T18:04:09.382Z"
   }
 }

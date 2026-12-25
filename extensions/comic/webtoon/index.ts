@@ -5,14 +5,7 @@ import {
   MangaInfo,
   ChapterImages,
   ChapterInfo,
-} from '../../../extension-lib/index';
-import fetch from 'node-fetch';
-
-
-
-
-
-
+} from '@extension-lib';
 
 const BASE_URL = 'https://www.webtoons.com/en';
 const DEFAULT_UA =
@@ -30,6 +23,7 @@ const config: ExtensionConfig = {
   description: 'WEBTOON extension - Read comics from WEBTOON',
   author: 'wzread',
   icon: './extension_icon.png',
+  site: 'webtoons.com',
 };
 
 const client = new ExtensionClient(config);
@@ -47,47 +41,6 @@ function normalizePage(page: any): number {
 function normalizePerPage(perPage: any): number {
   const parsed = parseInt(String(perPage), 10);
   return isNaN(parsed) || parsed < 1 ? 5 : parsed;
-}
-
-async function fetchHtml(url: string, userAgent: string): Promise<string> {
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent': uaOf(userAgent),
-      Accept: 'text/html,application/xhtml+xml',
-      'Accept-Language': 'en-US,en;q=0.9',
-    },
-  });
-  if (!res.ok) {
-    const err: any = new Error(`HTTP error! status: ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return res.text();
-}
-
-function isNotFound(err: any): boolean {
-  return err?.status === 404 || String(err?.message || err).includes('404');
-}
-
-function decodeEntities(value: string): string {
-  return String(value)
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) =>
-      String.fromCharCode(parseInt(hex, 16)),
-    )
-    .replace(/&#(\d+);/g, (_m, dec) => String.fromCharCode(parseInt(dec, 10)));
-}
-
-function stripTags(value: string): string {
-  return decodeEntities(String(value).replace(/<[^>]+>/g, ' '))
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 function prettifySegment(segment: string): string {
@@ -108,11 +61,6 @@ function prettifySegment(segment: string): string {
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
 }
-
-function matchAll(re: RegExp, html: string): RegExpMatchArray[] {
-  return Array.from(html.matchAll(re));
-}
-
 
 
 
@@ -173,42 +121,38 @@ function listPageUrl(parts: SeriesParts, page = 1): string {
 
 
 function parseSeriesCards(html: string): SearchResult[] {
+  const $ = loadHtml(html);
   const results: SearchResult[] = [];
   const seen = new Set<string>();
 
-  const cardRe = /<a\s+href="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/g;
-  for (const cap of matchAll(cardRe, html)) {
-    const href = decodeEntities(cap[1]);
-    const block = cap[3];
+  $('a[href]').each((_i, el) => {
+    const a = $(el);
+    const href = a.attr('href') || '';
 
     const urlMatch = href.match(/\/en\/([^/"]+)\/([^/"]+)\/list\?title_no=(\d+)/);
-    if (!urlMatch) continue;
+    if (!urlMatch) return;
 
-    const titleMatch = block.match(/<strong class="title">([\s\S]*?)<\/strong>/);
-    if (!titleMatch) continue;
+    const titleNode = a.find('strong.title').first();
+    if (!titleNode.length) return;
 
     const titleNo = urlMatch[3];
-    const dedupeKey = titleNo;
-    if (seen.has(dedupeKey)) continue;
-    seen.add(dedupeKey);
+    if (seen.has(titleNo)) return;
+    seen.add(titleNo);
 
     const genreSegment = urlMatch[1];
     const seriesSlug = urlMatch[2];
 
     let cover = '';
-    for (const img of matchAll(/<img[^>]*>/g, block)) {
-      const tag = img[0];
-      const src =
-        tag.match(/\bdata-url="([^"]+)"/)?.[1] ||
-        tag.match(/\bsrc="([^"]+)"/)?.[1] ||
-        '';
+    a.find('img').each((_j, imgEl) => {
+      const src = firstAttr($(imgEl), 'data-url', 'src', 'data-src', 'data-lazy-src');
       if (src && !src.includes('bg_transparency')) {
-        cover = decodeEntities(src);
-        break;
+        cover = src;
+        return false;
       }
-    }
+      return true;
+    });
 
-    const genreText = stripTags(block.match(/<div class="genre">([\s\S]*?)<\/div>/)?.[1] || '');
+    const genreText = htmlText(a.find('div.genre').first());
 
     const id = encodeSeriesId({
       genre: genreSegment,
@@ -219,45 +163,14 @@ function parseSeriesCards(html: string): SearchResult[] {
     results.push({
       id,
       slug: id,
-      title: stripTags(titleMatch[1]),
+      title: htmlText(titleNode),
       cover,
       status: 'Ongoing',
       type: genreText || prettifySegment(genreSegment),
     });
-  }
+  });
 
   return results;
-}
-
-function deduplicateResults(results: SearchResult[]): SearchResult[] {
-  const seen = new Set<string>();
-  return results.filter((item) => {
-    if (seen.has(item.id)) return false;
-    seen.add(item.id);
-    return true;
-  });
-}
-
-function paginate(
-  items: SearchResult[],
-  page: number,
-  perPage: number,
-): {
-  data: SearchResult[];
-  total: number;
-  page: number;
-  per_page: number;
-  has_more: boolean;
-} {
-  const start = (page - 1) * perPage;
-  const data = items.slice(start, start + perPage);
-  return {
-    data,
-    total: items.length,
-    page,
-    per_page: perPage,
-    has_more: start + data.length < items.length,
-  };
 }
 
 function sectionSlice(html: string, startMarker: string, endMarker?: string): string {
@@ -277,7 +190,7 @@ async function fetchHomeSection(
   page: number,
 ) {
   const html = await fetchHtml(BASE_URL + '/', userAgent);
-  const cards = deduplicateResults(parseSeriesCards(sectionSlice(html, startMarker, endMarker)));
+  const cards = dedupe(parseSeriesCards(sectionSlice(html, startMarker, endMarker)));
   return paginate(cards, normalizePage(page), PER_PAGE);
 }
 
@@ -292,36 +205,46 @@ async function fetchHomeSection(
 
 
 function parseEpisodes(html: string): ChapterInfo[] {
+  const $ = loadHtml(html);
   const episodes: ChapterInfo[] = [];
   const seen = new Set<number>();
 
-  const itemRe =
-    /<li[^>]*data-episode-no="(\d+)"[^>]*>\s*<a\s+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>\s*<\/li>/g;
-
-  for (const cap of matchAll(itemRe, html)) {
-    const href = decodeEntities(cap[2]);
-    const block = cap[3];
+  $('li[data-episode-no]').each((_i, el) => {
+    const node = $(el);
+    const a = node.find('a[href]').first();
+    const href = a.attr('href') || '';
+    if (!href) return;
 
     const episodeNo =
-      parseInt(cap[1], 10) ||
+      parseInt(node.attr('data-episode-no') || '', 10) ||
       parseInt(href.match(/episode_no=(\d+)/)?.[1] || '', 10) ||
       0;
-    if (!episodeNo || seen.has(episodeNo)) continue;
+    if (!episodeNo || seen.has(episodeNo)) return;
     seen.add(episodeNo);
 
+    let alt = '';
+    a.find('img').each((_j, imgEl) => {
+      const value = $(imgEl).attr('alt') || '';
+      if (value) {
+        alt = value;
+        return false;
+      }
+      return true;
+    });
+
     const title =
-      stripTags(block.match(/<span class="subj">\s*<span>([\s\S]*?)<\/span>/)?.[1] || '') ||
-      stripTags(block.match(/<img[^>]*\balt="([^"]+)"/)?.[1] || '') ||
+      htmlText(a.find('span.subj > span').first()) ||
+      stripTags(alt) ||
       `Episode ${episodeNo}`;
 
     episodes.push({
       number: episodeNo,
       slug: String(episodeNo),
       title,
-      date: toIsoDate(stripTags(block.match(/<span class="date">([^<]*)<\/span>/)?.[1] || '')),
+      date: toIsoDate(htmlText(a.find('span.date').first())),
       url: href,
     });
-  }
+  });
 
   return episodes;
 }
@@ -340,7 +263,8 @@ function toIsoDate(value: string): string {
 }
 
 function parseEpisodeCount(html: string): number | null {
-  const m = html.match(/<span class="episode_count">\s*([\d,]+)\s*Episodes?\s*<\/span>/i);
+  const text = htmlText(loadHtml(html)('span.episode_count'));
+  const m = text.match(/^([\d,]+)\s*Episodes?$/i);
   if (!m) return null;
   const count = parseInt(m[1].replace(/,/g, ''), 10);
   return isNaN(count) ? null : count;
@@ -483,7 +407,7 @@ function parseViewerImages(html: string): string[] {
       tag.match(/\bdata-url="([^"]+)"/)?.[1] ||
       tag.match(/\bsrc="([^"]+)"/)?.[1] ||
       '';
-    if (url && !url.includes('bg_transparency')) images.push(decodeEntities(url));
+    if (url && !url.includes('bg_transparency')) images.push(decodeHtmlEntities(url));
   }
 
   if (images.length === 0) {
@@ -505,7 +429,7 @@ function parseViewerImages(html: string): string[] {
           tag.match(/\bdata-url="([^"]+)"/)?.[1] ||
           tag.match(/\bsrc="([^"]+)"/)?.[1] ||
           '';
-        if (url && !url.includes('bg_transparency')) images.push(decodeEntities(url));
+        if (url && !url.includes('bg_transparency')) images.push(decodeHtmlEntities(url));
       }
     }
   }
@@ -518,7 +442,7 @@ function parseViewerImages(html: string): string[] {
 async function search(query: string, userAgent: string) {
   const url = `${BASE_URL}/search?keyword=${encodeURIComponent(query)}`;
   const html = await fetchHtml(url, userAgent);
-  const data = deduplicateResults(parseSeriesCards(html));
+  const data = dedupe(parseSeriesCards(html));
 
   
   
@@ -584,7 +508,7 @@ async function getFiltered(filter: string, userAgent: string, page = 1) {
 
   try {
     const html = await fetchHtml(url, userAgent);
-    return paginate(deduplicateResults(parseSeriesCards(html)), currentPage, PER_PAGE);
+    return paginate(dedupe(parseSeriesCards(html)), currentPage, PER_PAGE);
   } catch (err) {
     if (isNotFound(err)) {
       return { data: [] as SearchResult[], total: 0, page: currentPage, per_page: PER_PAGE, has_more: false };
@@ -608,7 +532,7 @@ async function mangaInfo(identifier: string, userAgent: string): Promise<MangaIn
     prettifySegment(parts.genre);
 
   const author =
-    decodeEntities(
+    decodeHtmlEntities(
       html.match(/<meta property="com-linewebtoon:webtoon:author" content="([^"]+)"/)?.[1] || '',
     ).trim() ||
     stripTags(html.match(/<div class="author_area">([\s\S]*?)<\/div>/)?.[1] || '').replace(
@@ -621,8 +545,8 @@ async function mangaInfo(identifier: string, userAgent: string): Promise<MangaIn
     stripTags(html.match(/<meta property="og:description" content="([^"]+)"/)?.[1] || '');
 
   const cover =
-    decodeEntities(html.match(/<meta property="og:image" content="([^"]+)"/)?.[1] || '') ||
-    decodeEntities(
+    decodeHtmlEntities(html.match(/<meta property="og:image" content="([^"]+)"/)?.[1] || '') ||
+    decodeHtmlEntities(
       html.match(/<span class="thmb"><img[^>]*\bsrc="([^"]+)"/)?.[1] || '',
     );
 

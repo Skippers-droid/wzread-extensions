@@ -5,7 +5,44 @@ const { createInterface } = require('readline/promises');
 const fs = require('fs');
 const path = require('path');
 
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
+// ─────────────────────────────────────────────────────────────────────────────
+// ANSI colors (no deps — works in every terminal)
+// ─────────────────────────────────────────────────────────────────────────────
+const C = {
+  reset: '\x1b[0m',
+  bold: '\x1b[1m',
+  dim: '\x1b[2m',
+  italic: '\x1b[3m',
+  underline: '\x1b[4m',
+  black: '\x1b[30m',
+  red: '\x1b[31m',
+  green: '\x1b[32m',
+  yellow: '\x1b[33m',
+  blue: '\x1b[34m',
+  magenta: '\x1b[35m',
+  cyan: '\x1b[36m',
+  white: '\x1b[37m',
+  gray: '\x1b[90m',
+  bgBlack: '\x1b[40m',
+  bgRed: '\x1b[41m',
+  bgGreen: '\x1b[42m',
+  bgYellow: '\x1b[43m',
+  bgBlue: '\x1b[44m',
+  bgMagenta: '\x1b[45m',
+  bgCyan: '\x1b[46m',
+  bgWhite: '\x1b[47m',
+  hideCursor: '\x1b[?25l',
+  showCursor: '\x1b[?25h',
+  clearLine: '\x1b[2K',
+  moveUp: (n) => `\x1b[${n}A`,
+  clearScreen: '\x1b[2J\x1b[H',
+};
+
+const isTTY = process.stdout.isTTY && !process.env.NO_COLOR;
+const c = (str, code) => (isTTY ? code + str + C.reset : str);
+
+const UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
 function parseArgs(argv) {
   const args = { id: null, script: null, timeoutMs: 120000, help: false };
@@ -21,18 +58,19 @@ function parseArgs(argv) {
 
 function printHelp() {
   console.log([
-    'Usage: node tester.cjs [extensionId] [--path <bundled.cjs>] [--timeout <ms>]',
+    `Usage: node tester.cjs [extensionId] [--path <bundled.cjs>] [--timeout <ms>]`,
     '',
     'Interactive tester: pick an extension, then pick a method and type its inputs.',
     'With no extensionId you get a list of bundled-extensions to choose from.',
+    '',
+    'Controls:',
+    '  ↑↓  navigate   Enter  select / call   Ctrl+C  quit',
   ].join('\n'));
 }
 
 /**
  * Loads a bundled .cjs in-process and calls it directly.
- *
- * Extensions no longer speak JSON-RPC over stdio — they export a client that
- * is invoked straight from JavaScript, the same way a browser worker does.
+ * Extensions export a client that is invoked straight from JavaScript.
  */
 class DirectClient {
   constructor(script, timeoutMs) {
@@ -49,7 +87,7 @@ class DirectClient {
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(
         () => reject(new Error(`timeout after ${this.timeoutMs}ms waiting for ${method}`)),
-        this.timeoutMs
+        this.timeoutMs,
       );
     });
     try {
@@ -66,11 +104,11 @@ class DirectClient {
 function summarize(value) {
   const text = JSON.stringify(value, (key, v) => {
     if (Array.isArray(v) && v.length > 3) return [...v.slice(0, 3), `... +${v.length - 3} more`];
-    if (typeof v === 'string' && v.length > 300) return v.slice(0, 300) + '...';
+    if (typeof v === 'string' && v.length > 400) return v.slice(0, 400) + '...';
     return v;
   }, 2);
   if (!text) return 'null';
-  return text.length > 6000 ? text.slice(0, 6000) + '\n... (truncated)' : text;
+  return text.length > 8000 ? text.slice(0, 8000) + '\n... (truncated)' : text;
 }
 
 const KIND_DIRS = ['comic', 'novel', 'anime'];
@@ -116,6 +154,84 @@ function listBundled(root) {
   return names.sort();
 }
 
+const METHODS = [
+  { name: 'extension_info', buildParams: async () => [] },
+  {
+    name: 'search',
+    buildParams: async () => [await askText('Query', 'solo'), UA],
+  },
+  {
+    name: 'getPopular',
+    buildParams: async () => [UA, await askNumber('Page', 1), true],
+  },
+  {
+    name: 'getLatest',
+    buildParams: async () => [UA, await askNumber('Page', 1), true],
+  },
+  {
+    name: 'getPagination',
+    buildParams: async () => [UA, await askNumber('Page', 1), true],
+  },
+  {
+    name: 'getFiltered',
+    buildParams: async () => [
+      await askText('Filter', 'action'),
+      UA,
+      await askNumber('Page', 1),
+    ],
+  },
+  {
+    name: 'manga_info',
+    buildParams: async () => [await askText('ID', '')],
+  },
+  {
+    name: 'novel_info',
+    buildParams: async () => [await askText('ID', '')],
+  },
+  {
+    name: 'get_chapter_data',
+    buildParams: async () => [
+      await askText('ID', ''),
+      await askText('Chapter', '1'),
+      await askNumber('Page', 1),
+      await askNumber('Per page', 50),
+    ],
+  },
+  {
+    name: 'get_novel_chapter',
+    buildParams: async () => [await askText('ID', ''), await askText('Chapter', '1')],
+  },
+  {
+    name: 'get_episode_streams',
+    buildParams: async () => [await askText('ID', ''), await askText('Episode', '1')],
+  },
+];
+
+// ── readline helpers (shared) ───────────────────────────────────────────────
+let rl;
+function initRL() {
+  if (rl) return rl;
+  rl = createInterface({ input: process.stdin, output: process.stdout });
+  return rl;
+}
+function closeRL() {
+  if (rl) { rl.close(); rl = null; }
+}
+async function askText(label, def) {
+  const v = await ask(`${label} [${def}] `);
+  return v || def;
+}
+async function askNumber(label, def) {
+  const v = await ask(`${label} [${def}] `);
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? n : def;
+}
+async function ask(question) {
+  const r = initRL();
+  const answer = await r.question(question);
+  return answer === undefined || answer === null ? '' : String(answer).trim();
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
@@ -124,28 +240,13 @@ async function main() {
   }
 
   const root = __dirname;
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const ask = async (question) => {
-    const answer = await rl.question(question);
-    return answer === undefined || answer === null ? '' : String(answer).trim();
-  };
 
-  const promptText = async (label, def) => {
-    const v = await ask(`${label} [${def}]: `);
-    return v || def;
-  };
-  const promptNumber = async (label, def) => {
-    const v = await ask(`${label} [${def}]: `);
-    const n = parseInt(v, 10);
-    return Number.isFinite(n) ? n : def;
-  };
-  const promptBool = async (label, def) => {
-    const v = await ask(`${label} (y/n) [${def ? 'y' : 'n'}]: `);
-    const low = v.toLowerCase();
-    if (['y', 'yes', 'true', '1'].includes(low)) return true;
-    if (['n', 'no', 'false', '0'].includes(low)) return false;
-    return def;
-  };
+  if (isTTY) process.stdout.write(C.hideCursor);
+  process.on('SIGINT', () => {
+    if (isTTY) process.stdout.write(C.showCursor);
+    closeRL();
+    process.exit(0);
+  });
 
   let script = null;
   if (args.script) {
@@ -156,11 +257,11 @@ async function main() {
     const available = listBundled(root);
     if (available.length === 0) {
       console.log('No bundled extensions found under bundled-extensions/.');
-      console.log('Build one first, or run with --path <file>.');
-      rl.close();
+      console.log('Build one first (node bundle-extension.cjs) or pass --path <file>.');
+      closeRL();
       return;
     }
-    console.log('Bundled extensions:');
+    console.log(`\n${c('Bundled extensions', C.bold + C.cyan)}`);
     available.forEach((name, i) => console.log(`  ${i + 1}. ${name}`));
     const choice = await ask('Pick an extension (number, name, or path to .cjs): ');
     if (/^\d+$/.test(choice) && available[parseInt(choice, 10) - 1]) {
@@ -177,86 +278,29 @@ async function main() {
     const available = listBundled(root);
     if (available.length > 0) console.log(`Available: ${available.join(', ')}`);
     console.log('Build it first (node bundle-extension.cjs ...) or pass --path <file>.');
-    rl.close();
+    closeRL();
     return;
   }
 
   const client = new DirectClient(script, args.timeoutMs);
-  console.log(`\nConnected to ${script}`);
+  console.log(`\n${c('Connected to', C.green)} ${script}`);
   try {
     const info = await client.call('extension_info', []);
     if (info && typeof info === 'object') {
-      console.log(`${info.name || info.id || ''} v${info.version || '?'} kind=${info.kind || 'comic'}`);
+      console.log(
+        `${c(info.name || info.id || '', C.bold + C.white)} ` +
+        `${c('v' + (info.version || '?'), C.gray)} ` +
+        `${c('kind=' + (info.kind || 'comic'), C.gray)}`
+      );
     }
   } catch (err) {
-    console.log(`extension_info probe failed (continuing): ${err.message}`);
+    console.log(`${c('extension_info probe failed (continuing):', C.red)} ${err.message}`);
   }
 
-  const METHODS = [
-    { name: 'extension_info', buildParams: async () => [] },
-    {
-      name: 'search',
-      buildParams: async () => [
-        await promptText('Query', 'solo'),
-        UA,
-      ],
-    },
-    {
-      name: 'getPopular',
-      buildParams: async () => [UA, await promptNumber('Page', 1), true],
-    },
-    {
-      name: 'getLatest',
-      buildParams: async () => [UA, await promptNumber('Page', 1), true],
-    },
-    {
-      name: 'getPagination',
-      buildParams: async () => [UA, await promptNumber('Page', 1), true],
-    },
-    {
-      name: 'getFiltered',
-      buildParams: async () => [
-        await promptText('Filter', 'action'),
-        UA,
-        await promptNumber('Page', 1),
-      ],
-    },
-    {
-      name: 'manga_info',
-      buildParams: async () => [
-        await promptText('ID', ''),
-      ],
-    },
-    {
-      name: 'novel_info',
-      buildParams: async () => [await promptText('ID', '')],
-    },
-    {
-      name: 'get_chapter_data',
-      buildParams: async () => [
-        await promptText('ID', ''),
-        await promptText('Chapter', '1'),
-        await promptNumber('Page', 1),
-        await promptNumber('Per page', 50),
-      ],
-    },
-    {
-      name: 'get_novel_chapter',
-      buildParams: async () => [
-        await promptText('ID', ''),
-        await promptText('Chapter', '1'),
-      ],
-    },
-    {
-      name: 'get_episode_streams',
-      buildParams: async () => [await promptText('ID', ''), await promptText('Episode', '1')],
-    },
-  ];
-
   while (true) {
-    console.log('\nMethods:');
-    METHODS.forEach((m, i) => console.log(`  ${i + 1}. ${m.name}`));
-    console.log('  0. Exit');
+    console.log(`\n${c('Methods', C.bold + C.cyan)}`);
+    METHODS.forEach((m, i) => console.log(`  ${i + 1}. ${c(m.name, C.bold)}`));
+    console.log(`  0. ${c('Exit', C.dim)}`);
     const choice = await ask('Pick a method: ');
     if (choice === '0' || choice.toLowerCase() === 'exit' || choice.toLowerCase() === 'quit') break;
     const method = METHODS[parseInt(choice, 10) - 1];
@@ -268,19 +312,27 @@ async function main() {
     const started = Date.now();
     try {
       const result = await client.call(method.name, params);
-      console.log(`\n${method.name}(${JSON.stringify(params)}) -> OK in ${Date.now() - started}ms`);
+      const elapsed = Date.now() - started;
+      console.log(
+        `\n${c(method.name, C.bold)}(${JSON.stringify(params)}) -> ${c('OK', C.green)} in ${elapsed}ms`
+      );
       console.log(summarize(result));
     } catch (err) {
-      console.log(`\n${method.name}(${JSON.stringify(params)}) -> ERROR in ${Date.now() - started}ms: ${err.message}`);
+      const elapsed = Date.now() - started;
+      console.log(
+        `\n${c(method.name, C.bold)}(${JSON.stringify(params)}) -> ${c('ERROR', C.red)} in ${elapsed}ms: ${err.message}`
+      );
     }
   }
 
   client.close();
-  rl.close();
+  closeRL();
   console.log('Bye.');
 }
 
 main().catch((err) => {
+  if (isTTY) process.stdout.write(C.showCursor);
+  closeRL();
   if (err && (err.code === 'ERR_USE_AFTER_CLOSE' || String(err.message || '').includes('closed'))) {
     console.log('\nInput closed, exiting.');
     process.exit(0);

@@ -1,4 +1,4 @@
-import { expect } from 'chai';
+﻿import { expect } from 'chai';
 import { ExtensionClient } from '../../../extension-lib/index';
 import { client, config } from '../../../extensions/comic/thunderscans/index';
 

@@ -1,34 +1,30 @@
-import Madara from '../../../template/madara/madara';
+import {
+  ExtensionConfig,
+} from '@extension-lib';
+import { createMadaraExtension } from '@extension-lib';
 
-class AquaManga extends Madara {
-  constructor() {
-    super('https://aquamanga.io');
-    this.searchAction = 'aqua_search_manga';
-    this.searchNonce = '98821e9dd0';
-    this.mangaDetailsSelectorTitle = 'h1.aqua-series-info__title';
-    this.mangaDetailsSelectorThumbnail = 'img.aqua-series-cover__img';
-    this.mangaDetailsSelectorDescription = 'div.aqua-series-synopsis';
-    this.mangaDetailsSelectorGenre = 'a.aqua-series-genre-pill';
-    this.chapterListSelector = 'a.aqua-ch-item';
-    this.chapterUrlSelector = 'a.aqua-ch-item';
-    this.pageListParseSelector = '.reading-content img.wp-manga-chapter-img';
-  }
+const SITE_URL = 'https://aquamanga.io';
+const DEFAULT_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
-  async search(query: string) {
-    return this.searchManga(query);
-  }
+const config: ExtensionConfig = {
+  id: 'aquamanga',
+  kind: 'comic',
+  name: 'Aqua Manga',
+  version: '1.0.0',
+  description: 'Aqua Manga extension - Read manhwa, manga & manhua online free',
+  author: 'wzread',
+  icon: './extension_icon.png',
+  site: 'aquamanga.io',
+};
 
-  async mangaInfo(url: string) {
-    return this.getMangaDetails(url);
-  }
+const client = createMadaraExtension(config, SITE_URL, DEFAULT_UA);
 
-  async chapters(url: string) {
-    return this.getChapters(url);
-  }
-
-  async chapterImages(url: string) {
-    return this.getChapterImages(url);
-  }
+export async function handleCall(method: string, params: any[]): Promise<any> {
+  return client.call(method, params);
 }
 
-export default AquaManga;
+export { client, config };
+export default client;
+
+client.startBrowserHost();

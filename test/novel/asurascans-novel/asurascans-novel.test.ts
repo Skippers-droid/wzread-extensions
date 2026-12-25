@@ -1,4 +1,4 @@
-import { expect } from 'chai';
+﻿import { expect } from 'chai';
 import { client, config } from '../../../extensions/novel/asurascans-novel/index';
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
@@ -52,3 +52,4 @@ describe('Asura Scans (Novel) Extension', () => {
     });
   });
 });
+

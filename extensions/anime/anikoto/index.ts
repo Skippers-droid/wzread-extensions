@@ -5,8 +5,8 @@ import {
   MangaInfo,
   ChapterInfo,
   EpisodeStreamsResult,
-} from '../../../extension-lib/index';
-import fetch from 'node-fetch';
+  EpisodeStream,
+} from '@extension-lib';
 
 const BASE_URL = 'https://anikotoapi.site';
 const MEGAPLAY_BASE = 'https://megaplay.buzz';
@@ -22,6 +22,7 @@ const config: ExtensionConfig = {
   description: 'Anikoto anime extension - Latest anime via the Anikoto API (HiAnime library)',
   author: 'wzread',
   icon: './extension_icon.png',
+  site: 'anikotoapi.site',
 };
 
 const client = new ExtensionClient(config);
@@ -34,21 +35,6 @@ function normalizePage(page: any): number {
   if (typeof page === 'string' && page.includes('Mozilla/')) return 1;
   const parsed = parseInt(String(page), 10);
   return isNaN(parsed) || parsed < 1 ? 1 : parsed;
-}
-
-async function fetchJson(url: string, userAgent: string): Promise<any> {
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent': uaOf(userAgent),
-      Accept: 'application/json',
-    },
-  });
-  if (!res.ok) {
-    const err: any = new Error(`HTTP error! status: ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return res.json();
 }
 
 function paginatePage(items: SearchResult[], page: number, perPage: number): any {
@@ -199,7 +185,7 @@ async function getEpisodeStreams(
 ): Promise<EpisodeStreamsResult> {
   const series = await fetchSeries(identifier, userAgent);
   const ep = findEpisode(series, chapter);
-  const streams = [];
+  const streams: EpisodeStream[] = [];
   if (ep) {
     const embedUrl = ep.embed_url;
     if (embedUrl?.sub) streams.push({ url: embedUrl.sub, label: 'Sub', type: 'sub' });

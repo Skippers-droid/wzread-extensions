@@ -5,8 +5,7 @@ import {
   MangaInfo,
   ChapterImages,
   ChapterInfo,
-} from '../../../extension-lib/index';
-import fetch from 'node-fetch';
+} from '@extension-lib';
 
 const BASE_URL = 'https://roliascan.com';
 const API_URL = 'https://roliascan.com/wp-json/manga/v1';
@@ -28,61 +27,10 @@ const config: ExtensionConfig = {
   description: 'Roliascan extension - Read comics from Roliascan',
   author: 'wzread',
   icon: './extension_icon.png',
+  site: 'roliascan.com',
 };
 
 const client = new ExtensionClient(config);
-
-async function fetchJson(url: string, userAgent: string): Promise<any> {
-  const res = await fetch(url, {
-    headers: { 'User-Agent': userAgent },
-  });
-  if (!res.ok) {
-    throw new Error(`HTTP error! status: ${res.status}`);
-  }
-  return res.json();
-}
-
-async function fetchHtml(url: string, userAgent: string): Promise<string> {
-  const res = await fetch(url, {
-    headers: { 'User-Agent': userAgent },
-  });
-  if (!res.ok) {
-    throw new Error(`HTTP error! status: ${res.status}`);
-  }
-  return res.text();
-}
-
-function extractMangaIdFromHtml(html: string): string {
-  let m = html.match(/data-manga-id=["'](\d+)["']/);
-  if (m) return m[1];
-
-  const re =
-    /<meta[^>]*name=["']twitter:image["'][^>]*content=["']https:\/\/roliascan\.com\/content\/media\/manga-(\d+)-[^"']+["'][^>]*>/;
-  m = html.match(re);
-  if (m) return m[1];
-
-  const re2 =
-    /<meta[^>]*property=["']og:image["'][^>]*content=["']https:\/\/roliascan\.com\/content\/media\/manga-(\d+)-[^"']+["'][^>]*>/;
-  m = html.match(re2);
-  if (m) return m[1];
-
-  return '0';
-}
-
-function metaContent(html: string, key: string): string {
-  const patterns = [
-    new RegExp(`<meta[^>]*property=["']${key}["'][^>]*content=["']([^"']+)["']`),
-    new RegExp(`<meta[^>]*content=["']([^"']+)["'][^>]*property=["']${key}["']`),
-    new RegExp(`<meta[^>]*name=["']${key}["'][^>]*content=["']([^"']+)["']`),
-    new RegExp(`<meta[^>]*content=["']([^"']+)["'][^>]*name=["']${key}["']`),
-  ];
-  for (const re of patterns) {
-    const m = html.match(re);
-    if (m) return m[1].trim();
-  }
-  return '';
-}
-
 function jsonLdValue(html: string, field: string): string {
   const m = html.match(new RegExp(`"${field}"\\s*:\\s*"([^"]+)"`));
   return m ? m[1].trim() : '';
@@ -109,9 +57,10 @@ function extractMangaInfoFromHtml(
   html: string,
   slug: string,
 ): Omit<MangaInfo, 'chapters'> & { chapters: ChapterInfo[] } {
+  const $ = loadHtml(html);
   let title = slug;
-  const m1 = html.match(/<h1[^>]*>([^<]+)<\/h1>/);
-  if (m1) title = m1[1].trim();
+  const m1 = $('h1').first();
+  if (m1.length) title = m1.text().trim();
 
   let altTitles = '';
   const m2 = html.match(
@@ -120,23 +69,21 @@ function extractMangaInfoFromHtml(
   if (m2) altTitles = m2[1].trim();
 
   let description =
-    metaContent(html, 'og:description') || metaContent(html, 'description');
+    firstAttr($('meta[property="og:description"]').first(), 'content') ||
+    firstAttr($('meta[name="description"]').first(), 'content') || '';
   if (!description) {
-    const m3 = html.match(
-      /<div[^>]*id="description-content-tab"[^>]*>([\s\S]*?)<\/div>/,
-    );
-    if (m3) {
-      description = m3[1].replace(/<[^>]*>/g, '').trim();
+    const m3 = $('#description-content-tab').first();
+    if (m3.length) {
+      description = stripTags(m3.text());
     }
   }
 
   let cover =
-    metaContent(html, 'og:image') || metaContent(html, 'twitter:image');
+    firstAttr($('meta[property="og:image"]').first(), 'content') ||
+    firstAttr($('meta[name="twitter:image"]').first(), 'content') || '';
   if (!cover) {
-    const m4 = html.match(
-      /<img[^>]*src="([^"]+)"[^>]*alt="[^"]*cover[^"]*"[^>]*>/,
-    );
-    if (m4) cover = m4[1];
+    const m4 = $('img[alt*="cover"]').first();
+    if (m4.length) cover = imageSrc(m4);
   }
 
   let author = '';
@@ -165,15 +112,22 @@ function extractMangaInfoFromHtml(
   const status = ldStatus || (statusMatch ? statusMatch[0] : 'Unknown');
 
   const genres: string[] = [];
-  const genreRe =
-    /<a[^>]*href="[^"]*tag\/[^"]+"[^>]*>([^<]+)<\/a>/g;
-  let gm;
-  while ((gm = genreRe.exec(html)) !== null) {
-    const g = gm[1].trim();
-    if (g) genres.push(g);
-  }
+  const seenGenres = new Set<string>();
+  $('a[href*="tag/"]').each((_i, el) => {
+    const g = stripTags($(el).text());
+    if (g && !seenGenres.has(g)) {
+      seenGenres.add(g);
+      genres.push(g);
+    }
+  });
 
-  const mangaId = extractMangaIdFromHtml(html);
+  const $mangaId = $('[data-manga-id]').first();
+  const metaImg = $('meta[name="twitter:image"], meta[property="og:image"]').first();
+  const mangaId = $mangaId.length
+    ? $mangaId.attr('data-manga-id') || ''
+    : metaImg.length
+      ? (metaImg.attr('content') || '').match(/manga-(\d+)-/)?.[1] || ''
+      : '0';
 
   return {
     id: mangaId,
@@ -192,24 +146,27 @@ function extractMangaInfoFromHtml(
 }
 
 function extractChaptersFromHtml(html: string): ChapterInfo[] {
+  const $ = loadHtml(html);
   const chapters: ChapterInfo[] = [];
-  const chapterRe =
-    /<a[^>]*href="([^"]+)"[^>]*>[\s\S]*?Chapter\s*([\d.]+)[\s\S]*?<span[^>]*class="[^"]*date[^"]*"[^>]*>([^<]+)<\/span>/g;
-  let m;
-  while ((m = chapterRe.exec(html)) !== null) {
-    const url = m[1];
-    const chapterNum = parseFloat(m[2]) || 0;
-    const date = m[3].trim();
-    const idMatch = url.match(/\/ch(\d+)-|\/ch(\d+)\//);
+  $('a[href]').each((_i, el) => {
+    const a = $(el);
+    const href = a.attr('href') || '';
+    const text = a.text();
+    const chapterNumMatch = text.match(/Chapter\s*([\d.]+)/i);
+    if (!chapterNumMatch) return;
+    const chapterNum = parseFloat(chapterNumMatch[1]) || 0;
+    if (!chapterNum) return;
+    const date = htmlText(a.find('span[class*="date"]').first());
+    const idMatch = href.match(/\/ch(\d+)-|\/ch(\d+)\//);
     const id = idMatch ? (idMatch[1] || idMatch[2]) : '0';
     chapters.push({
       number: chapterNum,
       slug: String(chapterNum),
       title: `Chapter ${chapterNum}`,
       date: relativeToIsoDate(date),
-      url,
+      url: href,
     });
-  }
+  });
   return chapters;
 }
 
@@ -431,7 +388,14 @@ async function getChapterImages(
   const chapterNum = chapter.replace('chapter-', '');
   const mangaUrl = `${BASE_URL}/manga/${id}/`;
   const html = await fetchHtml(mangaUrl, userAgent);
-  const mangaId = extractMangaIdFromHtml(html);
+  const $ = loadHtml(html);
+  const $mangaId = $('[data-manga-id]').first();
+  const metaImg = $('meta[name="twitter:image"], meta[property="og:image"]').first();
+  const mangaId = $mangaId.length
+    ? $mangaId.attr('data-manga-id') || ''
+    : metaImg.length
+      ? (metaImg.attr('content') || '').match(/manga-(\d+)-/)?.[1] || ''
+      : '0';
   
   const chaptersUrl = `${AUTH_URL}/manga-chapters?manga_id=${mangaId}&offset=0&limit=500&order=DESC`;
   const chaptersResponse: any = await fetchJson(chaptersUrl, userAgent);

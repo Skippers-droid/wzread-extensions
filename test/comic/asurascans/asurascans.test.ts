@@ -1,4 +1,4 @@
-import { expect } from 'chai';
+﻿import { expect } from 'chai';
 import { ExtensionClient, ExtensionConfig } from '../../../extension-lib/index';
 import { client, config } from '../../../extensions/comic/asurascans/index';
 
@@ -131,3 +131,4 @@ describe('Asura Scans Extension', () => {
 
 
 });
+

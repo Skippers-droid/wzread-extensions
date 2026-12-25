@@ -5,8 +5,7 @@ import {
   MangaInfo,
   ChapterImages,
   ChapterInfo,
-} from '../../../extension-lib/index';
-import fetch from 'node-fetch';
+} from '@extension-lib';
 
 const API_URL = 'https://api.qimanga.com/api/v1';
 const API_V2_URL = 'https://api.qimanga.com/api/v2';
@@ -22,13 +21,10 @@ const config: ExtensionConfig = {
   description: 'Qimanga extension - Read comics from Qimanga',
   author: 'wzread',
   icon: './extension_icon.png',
+  site: 'qimanga.com',
 };
 
 const client = new ExtensionClient(config);
-
-function uaOf(userAgent: string): string {
-  return userAgent && userAgent.trim() ? userAgent : DEFAULT_UA;
-}
 
 function normalizePage(page: any): number {
   const parsed = parseInt(String(page), 10);
@@ -40,33 +36,10 @@ function titleCase(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
 }
 
-async function fetchJson(url: string, userAgent: string): Promise<any> {
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent': uaOf(userAgent),
-      Accept: 'application/json',
-    },
-  });
-  if (!res.ok) {
-    const err: any = new Error(`HTTP error! status: ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return res.json();
-}
-
-function isNotFound(err: any): boolean {
-  return err?.status === 404 || String(err?.message || err).includes('404');
-}
-
 function normalizePerPage(perPage: any): number {
   const parsed = parseInt(String(perPage), 10);
   return isNaN(parsed) || parsed < 1 ? 5 : parsed;
 }
-
-
-
-
 
 function normalizeChapterSlug(chapter: any): string {
   const value = String(chapter ?? '').trim();
@@ -188,9 +161,6 @@ async function fetchAllChapters(
   slug: string,
   userAgent: string,
 ): Promise<ChapterInfo[]> {
-  
-  
-  
   
   const chapters: ChapterInfo[] = [];
   let cursor: string | null = null;

@@ -5,8 +5,8 @@ import {
   MangaInfo,
   ChapterInfo,
   EpisodeStreamsResult,
-} from '../../../extension-lib/index';
-import fetch from 'node-fetch';
+  EpisodeStream,
+} from '@extension-lib';
 
 const BASE_URL = 'https://kuroko.cc';
 const DEFAULT_UA =
@@ -21,6 +21,7 @@ const config: ExtensionConfig = {
   description: 'Kuroko.cc anime extension - Catalog, details and streams scraped from kuroko.cc',
   author: 'wzread',
   icon: './extension_icon.png',
+  site: 'kuroko.cc',
 };
 
 const client = new ExtensionClient(config);
@@ -33,21 +34,6 @@ function normalizePage(page: any): number {
   if (typeof page === 'string' && page.includes('Mozilla/')) return 1;
   const parsed = parseInt(String(page), 10);
   return isNaN(parsed) || parsed < 1 ? 1 : parsed;
-}
-
-async function fetchHtml(url: string, userAgent: string): Promise<string> {
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent': uaOf(userAgent),
-      Accept: 'text/html,application/xhtml+xml',
-    },
-  });
-  if (!res.ok) {
-    const err: any = new Error(`HTTP error! status: ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return res.text();
 }
 
 function paginatePage(items: SearchResult[], page: number, perPage: number): any {
@@ -66,14 +52,6 @@ function absolute(url: string): string {
   return `${BASE_URL.replace(/\/$/, '')}/${url.replace(/^\//, '')}`;
 }
 
-function trimTags(html: string): string {
-  return String(html || '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 /* ── Browse / home catalog cards ──────────────────────────────────
    Each card:
      <article class="anime-card" data-id="151807">
@@ -82,32 +60,28 @@ function trimTags(html: string): string {
      </article>
 */
 function parseCatalogCards(html: string): SearchResult[] {
+  const $ = loadHtml(html);
   const items: SearchResult[] = [];
   const seen = new Set<string>();
-  const cardRe = /<article[^>]*class="[^"]*\banime-card\b[^"]*"[^>]*data-id="([^"]+)"[\s\S]*?<\/article>/gi;
-  for (const cap of html.matchAll(cardRe)) {
-    const id = cap[1];
-    if (!id || seen.has(id)) continue;
+
+  $('article.anime-card').each((_i, el) => {
+    const card = $(el);
+    const id = card.attr('data-id') || '';
+    if (!id || seen.has(id)) return;
     seen.add(id);
-    const block = cap[0];
 
-    const hrefM = block.match(/href="details\?id=([^"]+)"/i);
-    const slug = hrefM ? hrefM[1] : id;
+    const href = card.find('a[href*="details?id="]').first().attr('href') || '';
+    const slug = href.match(/details\?id=([^&"]+)/)?.[1] || id;
 
-    const imgM = block.match(/<img[^>]*src="([^"]+)"/i);
-    const cover = absolute(imgM ? imgM[1] : '');
+    const cover = absolute(card.find('img').first().attr('src') || '');
 
-    let title = '';
-    const titleM = block.match(/<a[^>]*class="card-title"[^>]*>([\s\S]*?)<\/a>/i);
-    if (titleM) title = trimTags(titleM[1]);
-    if (!title) {
-      const altM = block.match(/<img[^>]*alt="([^"]*)"/i);
-      title = altM ? trimTags(altM[1]) : '';
-    }
+    let title = htmlText(card.find('a.card-title').first());
+    if (!title) title = decodeHtmlEntities(card.find('img').first().attr('alt') || '');
     if (!title) title = slug;
 
     items.push({ id, slug, title, cover, status: 'Unknown', type: 'TV' });
-  }
+  });
+
   return items;
 }
 
@@ -147,48 +121,32 @@ async function getFiltered(filter: string, userAgent: string, page = 1): Promise
    https://kuroko.cc/details?id=151807
 */
 function parseDetails(html: string, identifier: string): Omit<MangaInfo, 'chapters'> {
-  let title = identifier;
-  const ogTitle = html.match(/<meta[^>]*property="og:title"[^>]*content="([^"]*)"/i);
-  if (ogTitle) title = trimTags(ogTitle[1]);
-  if (!title) {
-    const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-    if (h1) title = trimTags(h1[1]);
-  }
+  const $ = loadHtml(html);
 
-  let description = '';
-  const ogDesc = html.match(/<meta[^>]*property="og:description"[^>]*content="([^"]*)"/i);
-  if (ogDesc) description = trimTags(ogDesc[1]);
-  if (!description) {
-    const descM = html.match(/class="desc"[^>]*>([\s\S]*?)<\/div>/i) ||
-      html.match(/<p[^>]*class="desc"[^>]*>([\s\S]*?)<\/p>/i);
-    if (descM) description = trimTags(descM[1]);
-  }
+  let title = pickText($, 'meta[property="og:title"]', 'h1') || identifier;
 
-  let cover = '';
-  const ogImage = html.match(/<meta[^>]*property="og:image"[^>]*content="([^"]*)"/i);
-  if (ogImage) cover = absolute(ogImage[1]);
+  let description = pickText($, 'meta[property="og:description"]', '.desc', 'p.desc');
+
+  let cover = absUrl(firstAttr($('meta[property="og:image"]').first(), 'content') || '', BASE_URL);
   if (!cover) {
-    const posterM = html.match(/class="poster"[^>]*>\s*<img[^>]*src="([^"]+)"/i) ||
-      html.match(/<img[^>]*class="poster"[^>]*src="([^"]+)"/i);
-    if (posterM) cover = absolute(posterM[1]);
+    cover = absUrl(imageSrc($('.poster img, img.poster').first()), BASE_URL);
   }
 
   let status = 'Unknown';
-  const statusM = html.match(/(Completed|Ongoing|Upcoming|Finished Airing|Currently Airing)/i);
-  if (statusM) status = statusM[1];
+  const statusText = pickText($, 'span.status-dot + i', 'h1 + i');
+  if (statusText) status = statusText;
 
   const type = 'TV';
 
   const genres: string[] = [];
-  const genreRe = /href="[^"]*browse\?genre=([^&"]+)"[^>]*>([^<]*)</gi;
   const seenGenre = new Set<string>();
-  for (const cap of html.matchAll(genreRe)) {
-    const g = trimTags(cap[2] || cap[1]);
+  $('a[href*="browse?genre="]').each((_i, el) => {
+    const g = htmlText($(el));
     if (g && !seenGenre.has(g)) {
       seenGenre.add(g);
       genres.push(g);
     }
-  }
+  });
 
   return {
     id: identifier,
@@ -206,28 +164,30 @@ function parseDetails(html: string, identifier: string): Omit<MangaInfo, 'chapte
 }
 
 function parseEpisodes(html: string, baseUrl: string): ChapterInfo[] {
+  const $ = loadHtml(html);
   const chapters: ChapterInfo[] = [];
   const seen = new Set<number>();
-  // <a class="ep-card" href="watch?id=151807&amp;ep=1"> ... <div class="ep-title">Episode 1</div>
-  const epRe = /<a[^>]*class="[^"]*\bep-card\b[^"]*"[^>]*href="watch\?id=([^&"]+)[^"]*ep=(\d+)"[\s\S]*?<\/a>/gi;
-  for (const cap of html.matchAll(epRe)) {
-    const id = cap[1];
-    const num = parseInt(cap[2], 10) || 0;
-    if (!num || seen.has(num)) continue;
+
+  $('a.ep-card[href*="watch?id="]').each((_i, el) => {
+    const a = $(el);
+    const href = a.attr('href') || '';
+    const idMatch = href.match(/id=([^&"]+)/);
+    const numMatch = href.match(/ep=(\d+)/);
+    if (!idMatch || !numMatch) return;
+    const num = parseInt(numMatch[1], 10) || 0;
+    if (!num || seen.has(num)) return;
     seen.add(num);
-    const block = cap[0];
-    let title = `Episode ${num}`;
-    const titleM = block.match(/<div[^>]*class="ep-title"[^>]*>([\s\S]*?)<\/div>/i);
-    if (titleM) title = trimTags(titleM[1]) || title;
+    const title = htmlText(a.find('.ep-title').first()) || `Episode ${num}`;
     chapters.push({
       number: num,
       slug: String(num),
       title,
       date: '',
-      url: `${baseUrl}/watch?id=${id}&ep=${num}`,
+      url: `${baseUrl}/watch?id=${idMatch[1]}&ep=${num}`,
       is_locked: false,
     });
-  }
+  });
+
   chapters.sort((a, b) => a.number - b.number);
   return chapters;
 }
@@ -259,7 +219,7 @@ async function getEpisodeStreams(
   chapter: string,
 ): Promise<EpisodeStreamsResult> {
   const watchUrl = `${BASE_URL}/watch?id=${encodeURIComponent(identifier)}&ep=${encodeURIComponent(chapter)}`;
-  let streams = [];
+  let streams: EpisodeStream[] = [];
 
   try {
     const html = await fetchHtml(watchUrl, userAgent);

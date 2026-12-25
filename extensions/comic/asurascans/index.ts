@@ -5,8 +5,7 @@ import {
   MangaInfo,
   ChapterImages,
   ChapterInfo,
-} from '../../../extension-lib/index';
-import fetch from 'node-fetch';
+} from '@extension-lib';
 
 
 const SITE_URL = 'https://asurascans.com';
@@ -23,6 +22,7 @@ const config: ExtensionConfig = {
   description: 'Asura Scans extension - Read comics from Asura Scans',
   author: 'wzread',
   icon: './extension_icon.webp',
+  site: 'asurascans.com',
 };
 
 const client = new ExtensionClient(config);
@@ -48,81 +48,12 @@ function titleCase(value: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
 }
 
-async function fetchHtml(url: string, userAgent: string): Promise<string> {
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent': uaOf(userAgent),
-      Accept: 'text/html,application/xhtml+xml',
-      'Accept-Language': 'en-US,en;q=0.9',
-    },
-  });
-  if (!res.ok) {
-    const err: any = new Error(`HTTP error! status: ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return res.text();
-}
-
-async function fetchJson(url: string, userAgent: string): Promise<any> {
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent': uaOf(userAgent),
-      Accept: 'application/json',
-    },
-  });
-  if (!res.ok) {
-    const err: any = new Error(`HTTP error! status: ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return res.json();
-}
-
-function isNotFound(err: any): boolean {
-  return err?.status === 404 || String(err?.message || err).includes('404');
-}
-
-function decodeEntities(value: string): string {
-  return String(value)
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) =>
-      String.fromCharCode(parseInt(hex, 16)),
-    )
-    .replace(/&#(\d+);/g, (_m, dec) => String.fromCharCode(parseInt(dec, 10)));
-}
-
-function stripTags(value: string): string {
-  return decodeEntities(String(value).replace(/<[^>]+>/g, ' '))
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function matchAll(re: RegExp, html: string): RegExpMatchArray[] {
-  return Array.from(html.matchAll(re));
-}
-
-
-
-
 function stripUrlToken(segment: string): string {
   return String(segment || '').replace(/-[0-9a-f]{8}$/i, '');
 }
 
-function metaContent(html: string, key: string): string {
-  const forward = html.match(new RegExp(`<meta[^>]*(?:property|name)="${key}"[^>]*\\bcontent="([^"]*)"`))?.[1];
-  if (forward) return forward;
-  return html.match(new RegExp(`<meta[^>]*\\bcontent="([^"]*)"[^>]*(?:property|name)="${key}"`))?.[1] || '';
-}
-
 function absoluteUrl(url: string): string {
-  const u = decodeEntities(String(url || '').trim());
+  const u = decodeHtmlEntities(String(url || '').trim());
   if (!u) return '';
   if (u.startsWith('//')) return `https:${u}`;
   if (u.startsWith('/')) return `${SITE_URL}${u}`;
@@ -131,12 +62,16 @@ function absoluteUrl(url: string): string {
 }
 
 function coverFromHtml(html: string): string {
-  const og = absoluteUrl(metaContent(html, 'og:image'));
+  const $ = loadHtml(html);
+  const og = absUrl(firstAttr($('meta[property="og:image"]').first(), 'content') || '', SITE_URL);
   if (og) return og;
-  const twitter = absoluteUrl(metaContent(html, 'twitter:image'));
+  const twitter = absUrl(firstAttr($('meta[name="twitter:image"]').first(), 'content') || '', SITE_URL);
   if (twitter) return twitter;
-  const img = html.match(/<img[^>]*\bsrc="([^"]*asura-images\/covers\/[^"]+)"/)?.[1] || '';
-  return absoluteUrl(decodeEntities(img).replace(/-(?:160|400)\.(webp|jpg|png)$/i, '.$1'));
+  const img = $('img[src*="asura-images/covers/"]').first();
+  if (img.length) {
+    return absoluteUrl(decodeHtmlEntities(imageSrc(img)).replace(/-(?:160|400)\.(webp|jpg|png)$/i, '.$1'));
+  }
+  return '';
 }
 
 type SeriesKind = 'comic' | 'novel';
@@ -153,7 +88,6 @@ function encodeSeriesId(parts: SeriesParts): string {
 function parseSeriesId(identifier: any): SeriesParts {
   const raw = String(identifier ?? '').trim();
 
-  // Legacy ids from the pre-split combined extension carried a kind prefix.
   if (raw.includes('__') && !raw.includes('/')) {
     const legacySlug = raw.slice(raw.lastIndexOf('__') + 2);
     if (legacySlug) return { kind: 'novel', slug: stripUrlToken(legacySlug) };
@@ -249,7 +183,7 @@ function findIslands(html: string): Island[] {
     const propsAttr = tag.match(/\bprops="([^"]*)"/)?.[1];
     if (!component || propsAttr == null) continue;
     try {
-      const rawProps = JSON.parse(decodeEntities(propsAttr));
+      const rawProps = JSON.parse(decodeHtmlEntities(propsAttr));
       if (!rawProps || typeof rawProps !== 'object' || Array.isArray(rawProps)) {
         continue;
       }
@@ -316,7 +250,7 @@ function toComicResult(item: any): SearchResult {
   };
 }
 
-function deduplicateResults(results: SearchResult[]): SearchResult[] {
+function dedupe(results: SearchResult[]): SearchResult[] {
   const seen = new Set<string>();
   return results.filter((item) => {
     if (seen.has(item.id)) return false;
@@ -350,35 +284,31 @@ function paginate(
 
 
 function parseGenericCards(html: string, kind: SeriesKind): SearchResult[] {
+  const $ = loadHtml(html);
   const results: SearchResult[] = [];
   const seen = new Set<string>();
   const prefix = kind === 'novel' ? '/novels/' : '/comics/';
 
-  const anchorRe = /<a\s+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
-  for (const cap of matchAll(anchorRe, html)) {
-    const href = decodeEntities(cap[1]).replace(SITE_URL, '');
-    const block = cap[2];
-    if (!href.startsWith(prefix)) continue;
+  $('a[href]').each((_i, el) => {
+    const a = $(el);
+    const href = decodeHtmlEntities(a.attr('href') || '').replace(SITE_URL, '');
+    if (!href.startsWith(prefix)) return;
     const segment = href.slice(prefix.length).split(/[/?#]+/)[0];
-    if (!segment || segment === 'chapter') continue;
+    if (!segment || segment === 'chapter') return;
     const slug = stripUrlToken(segment);
-    if (!slug) continue;
+    if (!slug) return;
 
     const id = encodeSeriesId({ kind, slug });
-    if (seen.has(id)) continue;
+    if (seen.has(id)) return;
 
-    const imgTag = block.match(/<img[^>]*>/)?.[0] || '';
-    const altTitle = stripTags(imgTag.match(/\balt="([^"]+)"/)?.[1] || '');
-    const spanTitle = stripTags(
-      block.match(/<span[^>]*class="[^"]*(?:truncate|line-clamp-2)[^"]*"[^>]*>([\s\S]*?)<\/span>/)?.[1] || '',
-    );
+    const img = a.find('img').first();
+    const altTitle = stripTags(img.attr('alt') || '');
+    const spanTitle = stripTags(a.find('span.truncate, span.line-clamp-2').first().text());
     const title = altTitle || spanTitle;
-    if (!title) continue;
+    if (!title) return;
     seen.add(id);
 
-    let cover = decodeEntities(imgTag.match(/\bsrc="([^"]+)"/)?.[1] || '');
-    
-    
+    let cover = decodeHtmlEntities(imageSrc(img));
     cover = cover.replace(/-\d+\.webp(\?.*)?$/, '.webp$1');
 
     results.push({
@@ -390,7 +320,7 @@ function parseGenericCards(html: string, kind: SeriesKind): SearchResult[] {
       type: kind === 'novel' ? 'Novel' : 'Manhwa',
       kind,
     });
-  }
+  });
 
   return results;
 }
@@ -419,7 +349,7 @@ async function getPopular(userAgent: string, page = 1) {
   const items = Array.isArray(props?.items)
     ? props.items.map(toComicResult)
     : parseGenericCards(html, 'comic');
-  return paginate(deduplicateResults(items), currentPage, PER_PAGE);
+  return paginate(dedupe(items), currentPage, PER_PAGE);
 }
 
 async function getLatest(userAgent: string, page = 1) {
@@ -446,7 +376,7 @@ async function getLatest(userAgent: string, page = 1) {
   } else {
     items = parseGenericCards(html, 'comic');
   }
-  return paginate(deduplicateResults(items), currentPage, PER_PAGE);
+  return paginate(dedupe(items), currentPage, PER_PAGE);
 }
 
 async function getPagination(userAgent: string, page = 1) {
@@ -456,7 +386,7 @@ async function getPagination(userAgent: string, page = 1) {
   const items = Array.isArray(props?.items)
     ? props.items.map(toComicResult)
     : parseGenericCards(html, 'comic');
-  return paginate(deduplicateResults(items), currentPage, PER_PAGE);
+  return paginate(dedupe(items), currentPage, PER_PAGE);
 }
 
 
@@ -472,7 +402,7 @@ async function searchComics(query: string, userAgent: string) {
       ? data.meta.per_page
       : items.length;
   return {
-    data: deduplicateResults(items),
+    data: dedupe(items),
     total,
     page: 1,
     per_page: perPage,
@@ -505,7 +435,7 @@ async function getFiltered(filter: string, userAgent: string, page = 1) {
   try {
     const html = await fetchHtml(url, userAgent);
     return paginate(
-      deduplicateResults(parseGenericCards(html, 'comic')),
+      dedupe(parseGenericCards(html, 'comic')),
       currentPage,
       PER_PAGE,
     );
@@ -520,17 +450,19 @@ async function getFiltered(filter: string, userAgent: string, page = 1) {
 
 
 function parseComicChapterAnchors(html: string, slug: string): ChapterInfo[] {
+  const $ = loadHtml(html);
   const chapters: ChapterInfo[] = [];
   const seen = new Set<number>();
-  const anchorRe = /<a\s+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
-  for (const cap of matchAll(anchorRe, html)) {
-    const href = decodeEntities(cap[1]);
+
+  $('a[href*="/chapter/"]').each((_i, el) => {
+    const a = $(el);
+    const href = decodeHtmlEntities(a.attr('href') || '');
     const segMatch = href.match(/\/chapter\/([^/?#]+)/);
-    if (!segMatch) continue;
+    if (!segMatch) return;
     const number = chapterNumberOf(normalizeChapterSegment(segMatch[1]));
-    if (!number || seen.has(number)) continue;
+    if (!number || seen.has(number)) return;
     seen.add(number);
-    const text = stripTags(cap[2]);
+    const text = stripTags(a.text());
     const titleMatch = text.match(/^Chapter\s+[\d.]+\s*(?:-\s*)?([\s\S]*)$/);
     chapters.push({
       number,
@@ -540,13 +472,15 @@ function parseComicChapterAnchors(html: string, slug: string): ChapterInfo[] {
       url: chapterPageUrl('comic', slug, String(number)),
       is_locked: false,
     });
-  }
+  });
+
   chapters.sort((a, b) => a.number - b.number);
   return chapters;
 }
 
 async function comicMangaInfo(slug: string, userAgent: string): Promise<MangaInfo> {
   const html = await fetchHtml(seriesPageUrl('comic', slug), userAgent);
+  const $ = loadHtml(html);
 
   const modal = findIsland(html, 'DescriptionModal');
   const chapterList = findIsland(html, 'ChapterListReact');
@@ -555,19 +489,19 @@ async function comicMangaInfo(slug: string, userAgent: string): Promise<MangaInf
   const title =
     stripTags(String(modal?.title || '')) ||
     stripTags(String(jsonLd.name || '')) ||
-    stripTags(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] || '') ||
-    stripTags(metaContent(html, 'og:title').replace(/\s*\|\s*Asura Scans$/, '')) ||
+    stripTags($('h1').first().text()) ||
+    stripTags(absUrl(firstAttr($('meta[property="og:title"]').first(), 'content') || '', SITE_URL).replace(/\s*\|\s*Asura Scans$/, '')) ||
     slug;
 
   const altTitle =
     stripTags(String(modal?.alternativeTitles || '')) ||
     stripTags(String(jsonLd.alternateName || '')) ||
-    stripTags(html.match(/<p id="alt-titles"[^>]*>([\s\S]*?)<\/p>/)?.[1] || '');
+    stripTags($('#alt-titles').first().text());
 
   const description =
     stripTags(String(modal?.description || '')) ||
-    stripTags(html.match(/<div id="description-text"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '') ||
-    decodeEntities(metaContent(html, 'og:description'));
+    stripTags($('#description-text').first().text()) ||
+    decodeHtmlEntities(firstAttr($('meta[property="og:description"]').first(), 'content'));
 
   const cover =
     absoluteUrl(String(modal?.coverUrl || '')) ||
@@ -646,20 +580,26 @@ function parseChapterReaderImages(html: string): string[] {
     if (images.length > 0) return images;
   }
 
-  
+  const $ = loadHtml(html);
   const images: string[] = [];
-  for (const cap of matchAll(/<img[^>]*data-page-index[^>]*>/g, html)) {
-    const src = decodeEntities(cap[0].match(/\bsrc="([^"]+)"/)?.[1] || '');
-    if (src) images.push(src);
-  }
-  if (images.length > 0) return images;
+  const seen = new Set<string>();
 
-  for (const cap of matchAll(/<img[^>]*>/g, html)) {
-    const src = decodeEntities(cap[0].match(/\bsrc="([^"]+)"/)?.[1] || '');
-    if (src.includes('/asura-images/chapters/') && !images.includes(src)) {
+  $('img[data-page-index]').each((_i, el) => {
+    const src = decodeHtmlEntities(imageSrc($(el)));
+    if (src && !seen.has(src)) {
+      seen.add(src);
       images.push(src);
     }
-  }
+  });
+  if (images.length > 0) return images;
+
+  $('img[src*="/asura-images/chapters/"]').each((_i, el) => {
+    const src = decodeHtmlEntities(imageSrc($(el)));
+    if (src.includes('/asura-images/chapters/') && !seen.has(src)) {
+      seen.add(src);
+      images.push(src);
+    }
+  });
   return images;
 }
 

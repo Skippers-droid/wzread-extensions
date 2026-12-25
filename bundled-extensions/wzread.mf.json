@@ -1,83 +1,121 @@
 {
   "extensions": [
     {
+      "id": "aquamanga",
+      "name": "aquamanga",
+      "kind": "comic",
+      "scriptPath": "comic/aquamanga/index.cjs",
+      "site": "aquamanga.io",
+      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/comic/aquamanga/icon.png"
+    },
+    {
       "id": "asurascans",
       "name": "asurascans",
-      "version": "2.0.0",
       "kind": "comic",
       "scriptPath": "comic/asurascans/index.cjs",
+      "site": "asurascans.com",
       "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/comic/asurascans/icon.png"
     },
     {
       "id": "kingofshojo",
       "name": "kingofshojo",
-      "version": "1.0.0",
       "kind": "comic",
       "scriptPath": "comic/kingofshojo/index.cjs",
+      "site": "kingofshojo.com",
       "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/comic/kingofshojo/icon.png"
+    },
+    {
+      "id": "thunderscans",
+      "name": "thunderscans",
+      "kind": "comic",
+      "scriptPath": "comic/thunderscans/index.cjs",
+      "site": "en-thunderscans.com",
+      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/comic/thunderscans/icon.png"
+    },
+    {
+      "id": "manhwatop",
+      "name": "manhwatop",
+      "kind": "comic",
+      "scriptPath": "comic/manhwatop/index.cjs",
+      "site": "manhwatop.com",
+      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/comic/manhwatop/icon.png"
+    },
+    {
+      "id": "mgeko",
+      "name": "mgeko",
+      "kind": "comic",
+      "scriptPath": "comic/mgeko/index.cjs",
+      "site": "mgeko.cc",
+      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/comic/mgeko/icon.png"
     },
     {
       "id": "qimanga",
       "name": "qimanga",
-      "version": "2.0.1",
       "kind": "comic",
       "scriptPath": "comic/qimanga/index.cjs",
+      "site": "qimanga.com",
       "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/comic/qimanga/icon.png"
     },
     {
       "id": "roliascan",
       "name": "roliascan",
-      "version": "1.0.0",
       "kind": "comic",
       "scriptPath": "comic/roliascan/index.cjs",
+      "site": "roliascan.com",
       "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/comic/roliascan/icon.png"
     },
     {
-      "id": "thunderscans",
-      "name": "thunderscans",
-      "version": "1.0.0",
+      "id": "toonily",
+      "name": "toonily",
       "kind": "comic",
-      "scriptPath": "comic/thunderscans/index.cjs",
-      "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/comic/thunderscans/icon.png"
+      "scriptPath": "comic/toonily/index.cjs",
+      "site": "toonily.com"
     },
     {
       "id": "vortexscans",
       "name": "vortexscans",
-      "version": "1.0.0",
       "kind": "comic",
       "scriptPath": "comic/vortexscans/index.cjs",
+      "site": "vortexscans.org",
       "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/comic/vortexscans/icon.png"
     },
     {
       "id": "webtoon",
       "name": "webtoon",
-      "version": "1.0.0",
       "kind": "comic",
       "scriptPath": "comic/webtoon/index.cjs",
+      "site": "webtoons.com",
       "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/comic/webtoon/icon.png"
     },
     {
       "id": "asurascans-novel",
       "name": "asurascans-novel",
-      "version": "2.0.0",
       "kind": "novel",
       "scriptPath": "novel/asurascans-novel/index.cjs",
+      "site": "asurascans.com",
       "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/novel/asurascans-novel/icon.png"
+    },
+    {
+      "id": "noveltoon",
+      "name": "noveltoon",
+      "kind": "novel",
+      "scriptPath": "novel/noveltoon/index.cjs",
+      "site": "noveltoon.mobi"
     },
     {
       "id": "anikoto",
       "name": "anikoto",
-      "version": "1.0.0",
       "kind": "anime",
       "scriptPath": "anime/anikoto/index.cjs",
+      "site": "anikotoapi.site",
       "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/anime/anikoto/icon.png"
     },
     {
       "id": "kuroko",
       "name": "kuroko",
-      "version": "1.0.0",
       "kind": "anime",
       "scriptPath": "anime/kuroko/index.cjs",
+      "site": "kuroko.cc",
       "icon": "https://raw.githubusercontent.com/Skippers-droid/wzread-extensions/main/bundled-extensions/anime/kuroko/icon.png"
     }
   ]
